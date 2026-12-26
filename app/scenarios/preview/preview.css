@@ -1,0 +1,5 @@
+.practice-fill{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.practice-fill .btn{font-size:.98rem;background:#e6f7f1;border:1px solid #bcdfd4;color:#005447}
+.practice-fill .btn:hover{background:#d3f0e5}
+.practice-alone{display:flex;justify-content:space-between;padding:10px 24px;color:#e3faf4;background:#123734}
+.practice-alone a{text-decoration:underline}

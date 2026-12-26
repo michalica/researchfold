@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1798214240139,
+      "tag": "0000_tearful_colleen_wing",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798214518319,
+      "tag": "0001_hesitant_avengers",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798215413491,
+      "tag": "0002_steep_amphibian",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798229916775,
+      "tag": "0003_watery_genesis",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798230593873,
+      "tag": "0004_romantic_tony_stark",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798279806728,
+      "tag": "0005_cheerful_mesmero",
+      "breakpoints": true
+    }
+  ]
+}

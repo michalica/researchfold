@@ -1,0 +1,1 @@
+ALTER TABLE `findings` ADD `via_mcp` integer DEFAULT 0 NOT NULL;
