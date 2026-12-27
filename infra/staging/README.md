@@ -1,13 +1,17 @@
 # Staging database
 
-Terraform manages only the staging D1 database. Wrangler owns Worker releases and SQL migrations. DNS, Access, email and production are outside this module. The intended hostname is staging.researchfold.com. Keep routes disabled until DNS and an invite-only access policy are ready.
+Terraform manages only the researchfold-staging D1 database. Wrangler owns Worker releases and SQL migrations. DNS, Access, email and production are outside this module. Keep routes disabled until DNS and an invite-only policy are ready.
 
-Use a protected persistent working directory for local state. Supply TF_VAR_account_id and CLOUDFLARE_API_TOKEN through the environment. Keep the token and state outside Git. Run from this directory.
+The first staging deployment used a one-time create-only plan. The runner's temporary state was not put in Git or uploaded as an artifact. This module has just one resource, which can be imported by its Cloudflare account ID and database UUID. Do not run apply from an empty state.
+
+## Recover state before maintenance
+
+From a clean protected checkout, supply CLOUDFLARE_API_TOKEN through the environment and run:
 
 ```sh
-terraform init
-terraform validate
-terraform plan -out=staging.tfplan
+node infra/staging/recover.mjs
 ```
 
-Review the plan for exactly one new database and no changes or deletions. If the database exists, import it before planning. After approval, run terraform apply staging.tfplan and set the GitHub staging variable RESEARCHFOLD_D1_ID from terraform output -raw researchfold_d1_id. Back up state privately and commit the generated provider lock file. Never apply from an ephemeral CI runner with local state.
+This reads the single visible account and exact staging database, initializes Terraform, imports that database and runs a plan. The script refuses an existing state file or ambiguous account. Import changes local state only. The first plan may add the database ID output. Stop if the plan includes any database replacement.
+
+Keep state and backups protected outside Git. For ongoing management use the same persistent working directory or migrate to an encrypted remote backend with locking. Supply TF_VAR_account_id for subsequent Terraform commands. Review and retain the generated provider lock file.
