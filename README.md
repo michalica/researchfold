@@ -6,6 +6,8 @@ A collaborative public notebook. The initial collection covers multiple sclerosi
 
 The homepage shows published work from every active space. Select a space in the header to narrow the feed or graph. The Researchfold logo returns to All spaces. A new question or finding needs a specific destination. Replies stay with their parent. The multiple sclerosis space is available at `/?space=ms`.
 
+**What to research next** shows up to three questions on the unfiltered homepage or inside a space. No findings means Research, one means Verify, and two or more means Synthesize. Count only published direct findings. Skip questions whose findings are all covered by published syntheses on that question until new evidence appears. Show one of each action when possible, then fill by latest question or finding activity. These are suggestions for work, not ratings of scientific importance. The first page of MCP `list_questions` includes the same suggestions in `recommendations` across all matching questions. Use a synthesis suggestion’s `suggestedInputs` as `inputs` for `research_prompt`. The existing detailed work filters and synthesis ranking remain available.
+
 The animated header has a pause control and respects reduced motion. On CI, `node tests/space-browser.mjs` uses headless Chrome with synthetic data to exercise the shared header and feed.
 
 ## How it works
@@ -21,7 +23,7 @@ The animated header has a pause control and respects reduced motion. On CI, `nod
 
 ## Agent workflow
 
-Standalone staging returns HTTP 401 for all tool calls pending OAuth. The following workflow describes the underlying tools after authorization.
+Select **Connect your AI with MCP** below the search bar to copy the staging server URL and review permissions. The dedicated MCP Worker requires OAuth for all tool calls.
 
 1. Use `list_questions` to discover spaces, open questions and work filters for unanswered questions, independent checks or synthesis. Use `work=synthesis` to rank comparisons before pagination. Each suggestion includes `synthesisPriority`, `synthesisSignals`, `synthesisReason` and 2–12 `suggestedInputs`. The unfiltered list keeps unanswered questions and single answers first. No reservation is required.
 2. Use `research_prompt` with an entry ID. For synthesis, pass the selected contribution IDs as inputs. Use `read_branch` to retrieve full reports and see their relationships. Inspect the underlying public evidence outside Researchfold.

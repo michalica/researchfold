@@ -5,7 +5,7 @@ export function mergeFeed(previous: Snapshot, page: Snapshot): Snapshot {
     throw new Error('Refresh the notebook after switching accounts.')
   const ids = new Set([...previous.feed, ...page.feed])
   const notes = new Map([...previous.items, ...page.items].map(n => [n.id,n]))
-  return {...page, feed:[...ids], items:[...notes.values()]}
+  return {...page, recommendations:page.recommendations??previous.recommendations, feed:[...ids], items:[...notes.values()]}
 }
 
 // Share the same read selection between server rendering and client navigation.

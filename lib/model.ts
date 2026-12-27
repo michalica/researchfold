@@ -19,8 +19,8 @@ export const maxReport=24000
 export const effortLabel=(e?:Effort)=>e==='quick'?'Quick research':'Deep research'
 // Preserve the stored kind for validation, synthesis and older records.
 export const kindLabel=(kind:string)=>kind==='Quick answer'?'Finding':kind
-export const isTask=(n:Note)=>n.kind==='Open question'||n.kind==='Question'
-export const isAnswer=(n:Note)=>!isTask(n)&&n.kind!=='Synthesis'
+export const isTask=(n:Pick<Note,'kind'>)=>n.kind==='Open question'||n.kind==='Question'
+export const isAnswer=(n:Pick<Note,'kind'>)=>!isTask(n)&&n.kind!=='Synthesis'
 export const directAnswers=(n:Note,items:Note[])=>items.filter(x=>x.space===n.space&&x.parent===n.id&&x.status==='published'&&isAnswer(x))
 export function nextWork(n:Note,items:Note[]){
  const answers=directAnswers(n,items)
@@ -37,7 +37,7 @@ export function questionQueue(items:Note[],effort='all',context=items){
   .sort((a,b)=>(a.card?.answers??counts.get(a.id)??0)-(b.card?.answers??counts.get(b.id)??0))
 }
 export type Note={hasReport?:boolean,card?:{chain:number,answers:number,links:number,inputs:number,quick:number},modelUsed?:string,effortUsed?:string,viaMcp:boolean,effort:Effort,report:string,inputs:string[],space:string,basis:string,assisted:boolean,id:string,parent:string|null,title:string,topic:string,kind:string,alias:string,created:number,body:string,limitation:string,question:string,sources:Source[],original:boolean,mine:boolean,status:string}
-export type Snapshot={spaces?:Space[],webSession?:boolean,readKey?:string,scope?:string,feed?:string[],cursor?:string,items:Note[], member:boolean,admin:boolean,flags:{entry:string,reason:string}[]}
+export type Snapshot={recommendations?:import('./recommendations').Recommendation[],spaces?:Space[],webSession?:boolean,readKey?:string,scope?:string,feed?:string[],cursor?:string,items:Note[], member:boolean,admin:boolean,flags:{entry:string,reason:string}[]}
 export type Draft={modelUsed?:string,effortUsed?:string,effort?:Effort,report?:string,inputs?:string[],basis:string,assisted:boolean,title:string,topic:string,kind:string,body:string,limitation:string,question:string,sources:string[]}
 export const neat=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
 export function makeSource(raw:string):Source {

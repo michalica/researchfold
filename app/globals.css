@@ -386,7 +386,7 @@ nav button.active:after{background:var(--ink);height:2px;bottom:0}
 }
 @media(max-width:390px){.summary h2{font-size:1.15rem}.hero:before{background-position:calc(100% + 193px) 20%}.meta button{font-size:.775rem}}
 .hero-nav{display:none}
-.space-share{margin-top:14px}
+.hero-links{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:14px}
 .walkthrough{counter-reset:contribute;margin:40px 0}
 .walkthrough section{counter-increment:contribute;padding-left:44px;position:relative;margin:0 0 28px}
 .walkthrough h2{margin:0;font-size:1.35rem}
@@ -757,3 +757,29 @@ dialog.review{width:608px}
 }
 @keyframes research-orbit{to{transform:rotate(1turn)}}
 @keyframes research-appear{from{opacity:0}}
+
+.research-next{margin-top:28px}
+.research-next h2{font-size:1.15rem;margin-bottom:12px}
+.research-next>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.research-next a{display:flex;flex-direction:column;gap:8px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+.research-next a:hover,.research-next a:focus-visible{background:var(--faint);border-color:#86bbae}
+.research-next span{display:flex;align-items:center;gap:10px}
+.research-next b{color:var(--deep);font-size:.82rem;background:var(--mint);border-radius:6px;padding:3px 8px}
+.research-next .verify{color:#80501b;background:#fff2db}
+.research-next .synthesize{color:#624799;background:#f2ecff}
+.research-next small{font-size:.85rem;color:var(--sub);margin-top:auto}
+.research-next span small{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.research-next strong{line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:850px){
+ .research-next>div{grid-template-columns:1fr;gap:8px}
+ .research-next a{padding:12px 14px;gap:5px}
+}
+
+.mcp-setup{color:var(--sub);line-height:1.55;overflow-wrap:anywhere}
+.mcp-setup p,.mcp-setup ol{margin:14px 0}
+.mcp-setup ol{padding-left:1.35em}
+.mcp-setup li+li{margin-top:10px}
+.mcp-setup b{color:var(--ink)}
+.mcp-endpoint{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px 12px;margin:10px 0;padding:13px;border-radius:10px;background:var(--faint)}
+.mcp-endpoint code{width:100%;user-select:all;color:var(--deep);font-size:.9rem}
+.mcp-endpoint small{align-self:center}

@@ -1,5 +1,6 @@
 import {spaceFields,type Space} from './spaces'
 import {normalize, reasons, evidenceFor,topics,neat,type Effort,type Note, type Snapshot} from './model'
+import {recommend} from './recommendations'
 import {seeds} from './seeds'
 
 export type Identity = {uid:string,admin:boolean} | null
@@ -40,7 +41,17 @@ export async function webSnapshot(db:D1Database,who:Identity,key:string,cursor?:
  const branch=params.get('branch'),space=params.get('space')
  const read:Read|undefined=params.has('feed')?{mode:'feed',cursor}:
   branch?{mode:'branch',id:branch}:space?{mode:'space',space}:undefined
- return {...await snapshot(db,who,read,true),readKey:key}
+ const result=await snapshot(db,who,read,true)
+ if(read?.mode==='feed'&&!cursor){
+  // The landing page only contains 24 cards. Use the complete question set
+  // without loading reports, user IDs, source lists or finding bodies.
+  const rows=await db.prepare(`SELECT id,space,question,parent,kind,status,created,inputs
+    FROM findings WHERE status='published' AND space IN (SELECT id FROM spaces WHERE archived=0)
+    AND (question!='' OR parent IN (SELECT id FROM findings WHERE status='published' AND question!=''))`)
+   .all<Pick<Row,'id'|'space'|'question'|'parent'|'kind'|'status'|'created'|'inputs'>>()
+  result.recommendations=recommend(rows.results.map(n=>({...n,inputs:JSON.parse(n.inputs)})))
+ }
+ return {...result,readKey:key}
 }
 
 export async function snapshot(db:D1Database, who:Identity, read?:Read, includeDirectory=false):Promise<Snapshot>{

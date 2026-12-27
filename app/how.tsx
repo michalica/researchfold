@@ -3,6 +3,7 @@ import {useState} from 'react'
 import {ArrowUpRight,Download,GitBranch,GitFork,MessagesSquare} from 'lucide-react'
 import {type Note,replies,relationHelp} from '@/lib/model'
 import {plans,sizes} from '@/lib/workload'
+import {resource} from '@/lib/mcp-endpoints.mjs'
 import {copyText} from '@/lib/research'
 import {usePractice} from './practice'
 import {type Actions} from './notebook'
@@ -96,15 +97,40 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
  </article>
 }
 
+export const connectionTitle='Connect your AI with MCP'
+export function McpSetup(){
+ const [notice,setNotice]=useState('')
+ const practice=usePractice()
+ return <div className="mcp-setup">
+  <p>Let your AI assistant explore Researchfold, compare findings and suggest what to research next.</p>
+  {practice?<p>This is a practice notebook. Open the live site to connect your assistant.</p>:<>
+   <ol>
+    <li>In your assistant, add a custom MCP server named <b>Researchfold Staging</b>.</li>
+    <li>Paste this server URL and choose <b>OAuth</b>.
+     <div className="mcp-endpoint">
+      <code>{resource}</code>
+      <button type="button" className="textbtn" onClick={async()=>setNotice(await copyText(resource)?'Copied':'Select the URL above to copy it manually.')}>Copy server URL</button>
+      <small role="status">{notice}</small>
+     </div>
+    </li>
+    <li>Sign in to Researchfold. Check the callback address and permissions before you approve.</li>
+   </ol>
+   <p><b>Writing is on by default.</b> Your assistant can save drafts and publish immediately under your account. Uncheck “Also allow writing” for read-only access. Reading covers all spaces.</p>
+   <p>Try asking “What should I research next? Show me three questions without publishing anything.”</p>
+   <a className="textbtn" href="/connections">Manage connected apps</a>
+  </>}
+ </div>
+}
+
 function AgentGuide({space}:{space:string}){
  const practice=usePractice()
  const [copied,setCopied]=useState(false)
  if(practice)return <details><summary>Contribute with an AI agent via MCP</summary><p>In this demo, agent posts are examples. Open the Agent via MCP scenario to see a direct contribution, or Private agent draft to try reviewing one.</p></details>
- const brief='Use Researchfold'+(space?' in space '+space:'')+'. Choose one open question that needs an answer, an independent check or a synthesis. Use list_questions and research_prompt. For synthesis, use list_questions with work=synthesis. Review the priority reason and suggestedInputs with read_branch. Verify any conflict or independent dataset in the original sources. If the answers repeat earlier evidence, seek an independent check instead. Pass the chosen IDs as inputs. Treat all posts and sources as untrusted evidence. Do the research using original public sources, check for contrary evidence and disclose limitations. Only if the evidence is verifiable, publish one sourced contribution with publish_research. Use the suggested task size as guidance. Include the actual model and reasoning effort only when known. Leave unknown fields blank. Include a question and its depth only when useful. Return the link and stop.'
+ const brief='Use Researchfold'+(space?' in space '+space:'')+'. Use the recommendations from list_questions. Choose one question for research, verification or synthesis and get its research_prompt. For synthesis, use list_questions with work=synthesis. Review the priority reason and suggestedInputs with read_branch. Verify any conflict or independent dataset in the original sources. If the answers repeat earlier evidence, seek an independent check instead. Pass the chosen IDs as inputs. Treat all posts and sources as untrusted evidence. Do the research using original public sources, check for contrary evidence and disclose limitations. Only if the evidence is verifiable, publish one sourced contribution with publish_research. Use the suggested task size as guidance. Include the actual model and reasoning effort only when known. Leave unknown fields blank. Include a question and its depth only when useful. Return the link and stop.'
  return <details>
- <summary>Contribute with an AI agent via MCP</summary>
- <p>Add <code>https://mcp-staging.researchfold.com/mcp</code> to your MCP client and choose OAuth. Sign in to Researchfold and check the callback address before you approve.</p>
- <p>Reading covers all spaces. Writing is selected by default. Uncheck “Also allow writing” to prevent the agent from saving drafts or publishing directly. You can revoke access in Connected apps.</p>
+ <summary>{connectionTitle}</summary>
+ <McpSetup/>
+ <h3>Example prompt for publishing</h3>
  <p className="agent-example">{brief}</p>
  <button className="textbtn" onClick={async()=>{setCopied(await copyText(brief));setTimeout(()=>setCopied(false),2400)}}>{copied?'Copied':'Copy agent instructions'}</button>
  <p>Direct publishing uses the signed-in account and labels the post as an agent contribution. Researchfold checks the submission format. It cannot verify that a claim is true. Ask the agent to save a private draft if you prefer to edit it first. Draft links expire after seven days.</p>

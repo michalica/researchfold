@@ -1,6 +1,7 @@
 'use client'
 import {LoadingIndicator,Spinner} from './loading-indicator'
 import {SpacePicker} from './space-picker'
+import {recommend} from '@/lib/recommendations'
 import {ResearchRibbon} from './research-ribbon'
 import {mergeFeed,readKey,spacePath} from '@/lib/pages'
 import {PolicyLinks} from './policy-links'
@@ -9,7 +10,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {Bookmark,Download,Search,X,Plus,Menu,SlidersHorizontal,Sparkles,GitFork,FlaskConical,BookOpen,Home,LogOut,UserRound,Shield,Check,Rows3,CircleHelp,Link2,PenLine,ChevronDown,Flag} from 'lucide-react'
 import {kindLabel,type Note,type Snapshot,chainIndex,directAnswers,questionQueue,neat} from '@/lib/model'
 import {ResearchMap} from './graph'
-import {How} from './how'
+import {How,McpSetup,connectionTitle} from './how'
 import {QuestionForm} from './questions'
 import {EmailLogin,loginRequest} from './email-login'
 import {GoogleButton} from './google'
@@ -61,6 +62,10 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  const incomplete=!practice&&data.readKey!==key
  const index=useMemo(()=>chainIndex(data.items),[data.items])
  const activeSpace=useMemo(()=>data.items.filter(n=>space?n.space===space:rooms.has(n.space)),[data.items,space,rooms])
+ const recommendations=useMemo(()=>{
+  if(incomplete||failure||archived||fid||write||view!=='explore'||q||topic!=='All topics'||sort!==options[0])return []
+  return data.feed?data.recommendations??[]:recommend(activeSpace)
+ },[incomplete,failure,archived,fid,write,view,q,topic,sort,data.feed,data.recommendations,activeSpace])
  const linkFor=(id:string)=>spacePath(id)
  const inSpace=(v:string)=>spacePath(space,v)
  const [destination,setDestination]=useState('')
@@ -287,9 +292,25 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  <p>{!space?'Explore findings and open questions across all research spaces.':room?.description||'Help answer a question or start your own.'}</p>
  <div className="hero-tools"><form className="search" role="search" onSubmit={e=>{e.preventDefault();document.getElementById('browse')?.scrollIntoView()}}><Search size={21}/><input ref={search} value={q} aria-label="Search findings" placeholder={space?'Search this space':'Search all spaces'} onChange={e=>set('q',e.target.value,true)}/>{q?<button type="button" className="bare" aria-label="Clear search" onClick={()=>set('q','',true)}><X size={17}/></button>:<kbd>/</kbd>}</form>
  {!incomplete&&!emptySpace&&!archived&&<button className="btn primary start" onClick={()=>firstOpen?a.write(firstOpen):a.ask(null)}><Plus size={18}/>Contribute</button>}</div>
- {!!space&&<button className="textbtn space-share"  onClick={shareSpace}><Link2 size={16}/>Copy space link</button>}
+ <div className="hero-links">
+ <button className="textbtn" onClick={()=>act('mcp')}><Link2 size={16}/>{connectionTitle}</button>
+ {!!space&&<button className="textbtn"   onClick={shareSpace}><Link2 size={16}/>Copy space link</button>}
+ </div>
  </div></section>}
  <main className="wrap">
+ {recommendations.length>0&&<section className="research-next" aria-labelledby="research-next-title">
+  <h2 id="research-next-title">What to research next</h2>
+  <div>{recommendations.map(r=><a key={r.id} href={'/?finding='+r.id} onClick={e=>{
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return
+    e.preventDefault()
+    nav('/?finding='+r.id)
+   }}>
+    <span><b className={r.action}>{{research:'Research',verify:'Verify',synthesize:'Synthesize'}[r.action]}</b>
+     {!space&&<small>{rooms.get(r.space)?.title}</small>}</span>
+    <strong>{r.question}</strong>
+    <small>{r.reason}</small>
+   </a>)}</div>
+ </section>}
  {!front&&<button className="crumb" onClick={()=>go('explore')}><Home size={16}/> {subject}</button>}
   {!incomplete&&archived&&!failure&&!['spaces','new-space'].includes(view)&&<div className="notice">This space is closed or unavailable. You can still read any remaining posts. <button className="textbtn" onClick={()=>go('spaces')}>Browse active spaces</button></div>}
  {failure&&<div className="notice" role="alert">Couldn’t load the latest posts. <button className="textbtn" onClick={refresh}>Try again</button></div>}
@@ -328,6 +349,9 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  <QuestionForm key={data.scope+space+':'+write} parent={parent} member={data.member} subject={subject} space={space} signIn={logIn} close={()=>nav(hydrate(backParams),false,true)} submit={publish}/>:
  <Guide scope={data.scope} key={[data.scope,space,write,mode,draftId].join(':')} parent={parent} own={()=>a.write(null)} subject={subject} space={space} manual={write.startsWith('m-')} notes={data.items} member={data.member} signIn={logIn} post={publish} onClose={()=>nav(hydrate(backParams),false,true)} synthesis={mode==='synthesis'} draftId={draftId}/>)}
  {shared&&<Modal slim onClose={()=>setShared('')} label="Copy link"><h2>Share this link</h2><input aria-label="Share link" autoFocus readOnly value={shared} onFocus={e=>e.target.select()}/></Modal>}
+ {modal==='mcp'&&<Modal label={connectionTitle} onClose={()=>setModal('')}>
+  <h2>{connectionTitle}</h2><McpSetup/>
+ </Modal>}
  {modal==='destination'&&<Modal slim label="Choose a space" onClose={()=>setModal('')}>
   <h2>Choose a space</h2>
   <p>Where would you like to contribute?</p>
@@ -341,7 +365,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
   </div>
   <button className="textbtn" onClick={()=>go('new-space')}><Plus size={16}/>Create a new space</button>
  </Modal>}
- {data.member&&modal&&modal!=='destination'&&finding&&<Modal slim onClose={()=>setModal('')} label="Manage post">
+ {data.member&&(modal==='withdraw'||modal==='remove')&&finding&&<Modal slim onClose={()=>setModal('')} label="Manage post">
  <h2>{modal==='withdraw'?'Withdraw your post?':'Remove this finding?'}</h2>
  <p>The text and sources will be removed. Other people’s contributions will remain available. This cannot be undone.</p>
  {error&&<p role="alert">{error}</p>}

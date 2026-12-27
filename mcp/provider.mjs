@@ -1,9 +1,8 @@
 import {OAuthAuthorizationServer} from '@cloudflare/workers-oauth-provider'
 import {storage} from './storage.mjs'
 
-export const site='https://staging.researchfold.com'
-export const issuer='https://mcp-staging.researchfold.com'
-export const resource=issuer+'/mcp'
+import {site,issuer,resource} from '../lib/mcp-endpoints.mjs'
+export {site,issuer,resource}
 export const read='research:read',write='research:write'
 export const scopes=[read,write]
 export const auth=new OAuthAuthorizationServer({

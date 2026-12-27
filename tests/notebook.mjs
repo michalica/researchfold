@@ -7,6 +7,7 @@ import {googleIdentity} from "../lib/google";
 import {snapshot,update} from "../lib/repository";
 import {makePrompt,parseReply,draftFromAnswer,assistantLink,canPrefill,copyText,unableToVerify} from "../lib/research";
 import {kindLabel,normalize,makeSource,collections,chainFor,questionQueue,directAnswers} from "../lib/model";
+import {recommend} from '../lib/recommendations'
 import {vault} from "../lib/vault";
 const base=new DatabaseSync(':memory:')
 for(const f of readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())base.exec(readFileSync('drizzle/'+f,'utf8').replaceAll('--> statement-breakpoint',''))
@@ -204,6 +205,8 @@ const q1=await tool('publish_question',{space:id,...q})
 assert.equal(q1.published,true)
 assert.ok((await invoke('publish_question',{space:id,...q})).isError)
 assert.equal((await tool('list_questions',{effort:'quick',space:id,work:'unanswered'})).questions[0].id,q1.id)
+const recommended=async()=> (await tool('list_questions',{space:id,search:q.question})).recommendations.find(r=>r.id===q1.id)
+assert.equal((await recommended()).action,'research')
 const brief=await tool('research_prompt',{id:q1.id})
 assert.equal(brief.mode,'Quick research')
 assert.match(brief.prompt,/Omit both Question and Depth unless/)
@@ -267,6 +270,7 @@ assert.throws(()=>normalize({...edited,modelUsed:'me@example.org'},true),/model 
 assert.throws(()=>normalize({...edited,effortUsed:'junk'},true),/effort/)
 const ans1=await tool('publish_research',{id:q1.id,reply:quick})
 assert.equal(ans1.next,null)
+assert.equal((await recommended()).action,'verify')
 assert.equal(ans1.modelUsed,undefined)
 assert.equal(ans1.effortUsed,undefined)
 assert.ok((await invoke('publish_research',{id:q1.id,reply:quick})).isError)
@@ -280,6 +284,8 @@ for(const depth of ['Quick','Deep']){
 }
 const ans2=await tool('publish_research',{id:q1.id,reply:matching('Sample model','High').replace('Model:', 'Question: '+followUp+'\nDepth: Quick\nModel:').replace('The description in Table 2 uses separate columns for each shift.','Table 3 compares the two groups in a different sample.').replace('study1','study2')},agent2)
 assert.equal(ans2.next?.question,followUp)
+assert.equal((await recommended()).action,'synthesize')
+assert.deepEqual(new Set((await recommended()).suggestedInputs),new Set([ans1.id,ans2.id]))
 assert.equal(ans2.next?.effort,'quick')
 const pending=(await tool('list_questions',{space:id,work:'synthesis'})).questions[0]
 assert.equal(pending.id,q1.id)
@@ -325,6 +331,7 @@ const synthesis=await tool('publish_research',{...input,reply:aiReport})
 assert.equal(synthesis.effortUsed,'High')
 assert.equal(synthesis.next.questionSize,'S')
 assert.equal(synthesis.kind,'Synthesis')
+assert.equal(await recommended(),undefined)
 assert.equal(synthesis.next.effort,'quick')
 assert.equal((await tool('list_questions',{space:id,work:'synthesis'})).total,0)
 const quickQueue=await tool('list_questions',{space:id,effort:'quick'})
@@ -416,6 +423,9 @@ try{
  const start=await tool('list_questions',options)
  const end=await tool('list_questions',{...options,offset:25})
  assert.equal(start.total,29)
+ assert.equal(start.recommendations.length,3)
+ assert.ok(start.recommendations.every(r=>r.space==='ms'&&r.action==='synthesize'&&r.question.includes('Queue example')))
+ assert.equal(end.recommendations,undefined)
  assert.equal(start.questions.length,25)
  assert.equal(end.questions.length,4)
  assert.deepEqual(start.questions.slice(0,2).map(x=>x.id),['candidate-0','candidate-1'])
@@ -612,6 +622,7 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
   await assert.rejects(create(draft),e=>e.status===400)
  const list=await tool('list_questions',{space:room.id})
  assert.equal(list.total,0)
+ assert.deepEqual(list.recommendations,[])
  assert.ok(list.spaces.some(s=>s.id===room.id))
  const root=await tool('publish_question',{space:room.id,question:'What is the first open question?',effort:'deep'})
  assert.equal(root.parent,null)
@@ -634,8 +645,13 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  await assert.rejects(update(db,admin,{action:'archive-space',id:'ms'}))
  const {webSnapshot}=await import('../lib/repository')
  const landing=await webSnapshot(db,null,'feed=1')
+ const suggested=(await tool('list_questions',{})).recommendations
+ assert.deepEqual(landing.recommendations,suggested.map(({url,...item})=>item))
+ assert.equal(suggested.length,3)
+ assert.ok(!suggested.some(r=>r.space===third.id))
  let combined=landing
  while(combined.cursor)combined=(await import('../lib/pages')).mergeFeed(combined,await webSnapshot(db,null,'feed=1',combined.cursor))
+ assert.deepEqual(combined.recommendations,landing.recommendations)
  assert(combined.items.some(n=>n.id===posted.id&&n.card))
  assert(combined.items.some(n=>n.space==='ms'))
  assert(!combined.items.some(n=>n.space===third.id))
@@ -669,4 +685,25 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  assert.equal(old.prepare("SELECT count(*) n FROM spaces").get().n,3)
  old.close()
  console.log('PASS | Legacy migration preserves IDs, parent links, default space and previous archive state.')
+}
+
+{
+ const row=(id,created,parent=null,kind='Question',inputs=[])=>({id,space:'ms',question:kind==='Question'?id:'',parent,kind,inputs,created,status:'published'})
+ const notes=[row('old',1),row('a',2,'old','Supports'),row('b',3,'old','Challenges'),
+  row('s',4,'old','Synthesis',['a','b']),row('other',5),row('verify',6),row('c',7,'verify','Supports'),
+  row('more',8),row('branch',9,'old'),{...row('hidden',11),status:'withdrawn'},
+  {...row('cross',12,'other','Supports'),space:'different'}]
+ assert.deepEqual(recommend(notes).map(r=>r.id),['branch','verify','more'])
+ assert.deepEqual(recommend(notes,new Set(['old'])),[])
+ assert.equal(recommend(notes,new Set(['other']))[0].action,'research')
+ notes.push(row('new',13,'old','Supports'))
+ const picks=recommend(notes)
+ assert.deepEqual(picks.map(r=>r.action),['synthesize','research','verify'])
+ assert.equal(picks[0].suggestedInputs[0],'new')
+ assert.equal(picks[0].findings,3)
+ notes.push(row('s2',14,'old','Synthesis',['a','new']))
+ assert.ok(!recommend(notes).some(r=>r.id==='old'))
+ notes.at(-1).status='withdrawn'
+ assert.equal(recommend(notes)[0].id,'old')
+ console.log('PASS | Research, verify and synthesize across branches, coverage, new findings and withdrawals.')
 }

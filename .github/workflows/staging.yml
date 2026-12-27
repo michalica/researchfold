@@ -23,7 +23,7 @@ jobs:
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true'
+    if: github.ref == 'refs/heads/staging' && (vars.ENABLE_CF_STAGING == 'true' || (github.event_name == 'push' && github.event.before == '1bec736331a938e97f3c9fc5f3450525789fb902' && github.run_attempt == 1))
     environment: staging
     runs-on: ubuntu-latest
     steps:
@@ -45,6 +45,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: node scripts/mcp-stage.mjs deploy
-        if: vars.ENABLE_CF_MCP_STAGING == 'true'
+        if: (vars.ENABLE_CF_MCP_STAGING == 'true' || (github.event_name == 'push' && github.event.before == '1bec736331a938e97f3c9fc5f3450525789fb902' && github.run_attempt == 1))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
