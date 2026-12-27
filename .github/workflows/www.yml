@@ -16,5 +16,5 @@ jobs:
           persist-credentials: false
       - run: node scripts/www.mjs
         env:
-          INSTALL: ${{ github.event_name == 'push' && github.event.before == 'b896c7fa5854f3c1686ef1104afd79e1d093c98a' && github.run_attempt == 1 }}
+          INSTALL: ${{ github.event_name == 'push' && github.event.before == '90fc273dade2270877626cb081c77324a1688117' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

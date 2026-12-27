@@ -58,7 +58,7 @@ node .sites-runtime/notebook.mjs
 
 ## Cloudflare staging
 
-This branch builds a dedicated Worker called researchfold-staging. Keep production on Sites during testing. The Worker has no public routes, workers.dev address or preview URLs. Use a fresh Worker name in an account where it has no existing routes. Keep all private data out of Git and Actions.
+This branch builds a dedicated Worker called researchfold-staging. Keep production on Sites during testing. Cloudflare Access protects staging.researchfold.com. The workers.dev address and preview URLs are disabled. Keep the staging hostname managed separately from Wrangler. Keep all private data out of Git and Actions.
 
 Use Node 24. Run npm ci, npm test and npm run stage:check to build and dry-run the upload. Local development uses npm run setup:local and npm run dev.
 
@@ -66,7 +66,7 @@ The staging workflow verifies pushes to codex/cloudflare-staging. The staging Wo
 
 For the v16 rehearsal, place the reviewed published-only array in .sites-runtime/transfer/findings.json with reserved legacy:pending-N author IDs for external contributors. Run node scripts/stage-data.mjs. It checks all fields against a fresh SQLite database and writes private staging.sql in that directory. Import only into an empty migrated staging database before the first page read seeds the notebook. Reconcile ownership separately. Never use this anonymized export as a production backup.
 
-Before adding a private test route, configure access controls and sign-in. Test Google, email delivery, signed-out reads and signed-in writes. Complete OAuth consent and verify all six MCP tools with separate users. Before cutover, back up the source, pause writes, refresh all tables including drafts and reports, verify ownership, counts and rollback, then obtain explicit launch approval.
+Verify the Access login gate independently from the application session. Test Google, email delivery, signed-out reads and signed-in writes. Complete OAuth consent and verify all six MCP tools with separate users. Before cutover, back up the source, pause writes, refresh all tables including drafts and reports, verify ownership, counts and rollback, then obtain explicit launch approval.
 
 ## Research graph
 

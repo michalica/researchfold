@@ -21,7 +21,7 @@ jobs:
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/codex/cloudflare-staging' && (vars.ENABLE_CF_STAGING == 'true' || (github.event_name == 'push' && github.event.before == '7c932f3b262549dd972797a75d38cdb829ee68bf' && github.run_attempt == 1))
+    if: github.ref == 'refs/heads/codex/cloudflare-staging' && vars.ENABLE_CF_STAGING == 'true'
     environment: staging
     runs-on: ubuntu-latest
     steps:

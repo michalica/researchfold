@@ -32,15 +32,13 @@ if(process.env.INSTALL==='true'&&!await lookup()){
  const resource=base+'scripts/'+service
  const sub=await api(resource+'/subdomain')
  assert(!sub.enabled&&!sub.previews_enabled)
- const origins=[{hostname,zone_name:zone,enabled:true,previews_enabled:false}]
- const changes=await api(resource+'/domains/changeset?replace_state=true','POST',origins)
- assert(!changes.updated.some(item=>item.modified)&&!changes.removed?.length)
- assert(changes.conflicting.every(item=>item.hostname===hostname))
- assert((changes.added||[]).every(item=>item.hostname===hostname))
- console.log('WWW changes checked',changes.conflicting.length)
- await api(resource+'/domains/records','PUT',{
-  origins,override_scope:false,override_existing_origin:false,override_existing_dns_record:true
- })
+ try{
+  await api(base+'domains','PUT',{hostname,service,zone_name:zone,enabled:true,previews_enabled:false})
+ }catch(error){
+  if(!error.message.includes('code 100117 '))throw error
+  console.log('::warning::WWW is still blocked by legacy DNS records. No hostname change made.')
+  process.exit(0)
+ }
  await new Promise(resolve=>setTimeout(resolve,3000))
  console.log('Attached www hostname')
 }
