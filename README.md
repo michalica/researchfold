@@ -132,7 +132,8 @@ The Worker uses D1 sessions for the website. Staging deployments discover the ex
 
 - GOOGLE_CLIENT_ID is the public client ID for a Google OAuth web application.
   Use a separate staging Google Cloud project. Add https://staging.researchfold.com
-  as a JavaScript origin, then store the client ID on the staging Worker.
+  as a JavaScript origin. The public staging ID is configured in vite.config.ts.
+  After deployment the workflow compares it against the live Worker binding.
   The popup uses a client callback and needs no redirect URI.
   No Google client secret is needed.
 - LOGIN_ORIGIN is the exact canonical HTTPS origin without a trailing slash.
