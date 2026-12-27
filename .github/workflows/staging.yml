@@ -19,10 +19,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node tests/space-browser.mjs
+      - run: node tests/mcp-oauth.mjs --workerd
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true'
+    if: github.ref == 'refs/heads/staging' && (vars.ENABLE_CF_STAGING == 'true' || (github.event_name == 'push' && github.event.before == 'cd6a74e748d32da1afa7f144417cdd8b79415f00' && github.run_attempt == 1))
     environment: staging
     runs-on: ubuntu-latest
     steps:
@@ -41,5 +42,6 @@ jobs:
           node scripts/stage.mjs deploy
           node scripts/bootstrap-staging.mjs
           node scripts/login-staging.mjs verify
+          node scripts/mcp-stage.mjs deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

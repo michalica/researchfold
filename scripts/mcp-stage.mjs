@@ -23,8 +23,28 @@ if(action==='deploy'){
  assert(response.ok)
  const {result}=await response.json()
  assert(result.name==='researchfold-staging'&&result.uuid===id)
- const gate=await fetch('https://staging.researchfold.com/oauth/authorize',{redirect:'manual'})
+ const gate=await fetch('https://staging.researchfold.com/oauth/authorize',{redirect:'manual',headers:{Accept:'text/html'}})
  assert([302,303].includes(gate.status)&&new URL(gate.headers.get('location')).hostname.endsWith('.cloudflareaccess.com'))
- settings.routes=[{pattern:hostname,custom_domain:true}]
+ const base='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/'
+ async function api(path,body){
+  const res=await fetch(base+path,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   redirect:'error',...(body?{method:'PUT',body:JSON.stringify(body)}:{})})
+  const data=await res.json()
+  assert(res.ok&&data.success,path+' HTTP '+res.status+' code '+data.errors?.[0]?.code)
+  return data.result
+ }
+ const lookup=async()=> (await api('domains?hostname='+hostname)).find(d=>d.hostname===hostname)
+ const prior=await lookup()
+ assert(!prior||prior.service===name)
+ if(!prior)assert(!(await api('scripts')).some(s=>s.id===name),'Worker name already in use')
  bundle()
+ const script='scripts/'+name
+ const sub=await api(script+'/subdomain')
+ assert(sub.enabled===false&&sub.previews_enabled===false)
+ assert((await api(script+'/settings')).bindings.some(b=>b.name==='DB'&&b.type==='d1'&&b.id===id))
+ if(!prior)await api('domains',{hostname,service:name,zone_name:'researchfold.com',enabled:true,previews_enabled:false})
+ const domain=await lookup()
+ assert(domain?.service===name&&domain.enabled!==false&&!domain.previews_enabled)
+ console.log('Verified MCP custom domain, staging D1 binding and disabled preview URLs')
+ await import('./mcp-smoke.mjs')
 }
