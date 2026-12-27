@@ -1,0 +1,62 @@
+name: Private staging hostname
+on:
+  push:
+    branches: [codex/cloudflare-staging]
+    paths: [.github/workflows/staging-host.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: researchfold-staging
+jobs:
+  hostname:
+    if: github.ref == 'refs/heads/codex/cloudflare-staging'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require Cloudflare Access and verify staging routing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ATTACH: ${{ github.event_name == 'push' && github.event.before == 'ef78fb76144c61cfe7ab86206ee6b60fbfc1a3ad' && github.run_attempt == 1 }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          const hostname='staging.researchfold.com', service='researchfold-staging'
+          const team='frosty-paper-20af.cloudflareaccess.com'
+          const opts=()=>({redirect:'manual',signal:AbortSignal.timeout(15000)})
+          async function checkAccess(){
+            for(const path of ['/','/api/relay','/mcp','/vault']){
+              const res=await fetch('https://'+hostname+path,{...opts(),headers:{Accept:'text/html'}})
+              const target=new URL(res.headers.get('location')||'/',res.url)
+              assert([302,303,307].includes(res.status)&&target.origin==='https://'+team&&
+                target.pathname.startsWith('/cdn-cgi/access/login/'+hostname),
+                'Access redirect missing for '+path+' HTTP '+res.status)
+              console.log('Protected '+path)
+            }
+          }
+          async function api(path,body){
+            const r=await fetch('https://api.cloudflare.com/client/v4/'+path,{
+              ...opts(),headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'},
+              ...(body?{method:'PUT',body:JSON.stringify(body)}:{})
+            })
+            const data=await r.json()
+            assert(r.ok&&data.success,'Cloudflare HTTP '+r.status+' code '+data.errors?.[0]?.code)
+            return data.result
+          }
+          await checkAccess()
+          const accounts=await api('accounts?per_page=2')
+          assert.equal(accounts.length,1)
+          const base='accounts/'+accounts[0].id+'/workers/'
+          const sub=await api(base+'scripts/'+service+'/subdomain')
+          assert(sub.enabled===false&&sub.previews_enabled===false)
+          const lookup=async()=> (await api(base+'domains?hostname='+hostname)).find(d=>d.hostname===hostname)
+          let domain=await lookup()
+          if(!domain&&process.env.ATTACH==='true'){
+            const created=await api(base+'domains',{hostname,service,zone_name:'researchfold.com',enabled:true,previews_enabled:false})
+            assert(created.hostname===hostname&&created.service===service)
+            console.log('Attached private staging hostname')
+            await new Promise(resolve=>setTimeout(resolve,5000))
+            domain=await lookup()
+          }
+          assert(domain?.service===service&&domain.enabled!==false&&!domain.previews_enabled,'Check staging binding')
+          await checkAccess()
+          console.log('Staging binding and Access redirects verified')
+          JS
