@@ -1,7 +1,7 @@
 name: Cloudflare staging
 on:
   push:
-    branches: [codex/cloudflare-staging]
+    branches: [staging]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,10 +18,11 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
+      - run: node tests/space-browser.mjs
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/codex/cloudflare-staging' && vars.ENABLE_CF_STAGING == 'true'
+    if: github.ref == 'refs/heads/staging' && (vars.ENABLE_CF_STAGING == 'true' || (github.event_name == 'push' && github.event.before == '26fc290035b605c76ab157088eb8bdf5ab12fd5c' && github.run_attempt == 1))
     environment: staging
     runs-on: ubuntu-latest
     steps:

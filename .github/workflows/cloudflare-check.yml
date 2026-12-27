@@ -1,7 +1,7 @@
 name: Cloudflare readiness
 on:
   push:
-    branches: [codex/cloudflare-staging]
+    branches: [staging]
     paths:
       - .github/workflows/cloudflare-check.yml
       - infra/staging/**
@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   access:
-    if: github.ref == 'refs/heads/codex/cloudflare-staging'
+    if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     steps:
       - name: Check Cloudflare API access without changing resources

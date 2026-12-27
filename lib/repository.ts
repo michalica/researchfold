@@ -40,10 +40,10 @@ export async function webSnapshot(db:D1Database,who:Identity,key:string,cursor?:
  const branch=params.get('branch'),space=params.get('space')
  const read:Read|undefined=params.has('feed')?{mode:'feed',cursor}:
   branch?{mode:'branch',id:branch}:space?{mode:'space',space}:undefined
- return {...await snapshot(db,who,read),readKey:key}
+ return {...await snapshot(db,who,read,true),readKey:key}
 }
 
-export async function snapshot(db:D1Database, who:Identity, read?:Read):Promise<Snapshot>{
+export async function snapshot(db:D1Database, who:Identity, read?:Read, includeDirectory=false):Promise<Snapshot>{
  await init(db)
  let feed:string[]|undefined,cursor:string|undefined
  let query=db.prepare("SELECT * FROM findings ORDER BY created DESC,id DESC")
@@ -51,7 +51,7 @@ export async function snapshot(db:D1Database, who:Identity, read?:Read):Promise<
   const match=read.cursor?.match(/^(\d{1,15}):([a-z0-9-]{1,60})$/)
   if(read.cursor&&!match)throw new Problem('Invalid page cursor.')
   const page=await db.prepare(`SELECT id,created FROM findings
-   WHERE space='ms' AND status='published' AND author_id!='relay:original'
+   WHERE space IN (SELECT id FROM spaces WHERE archived=0) AND status='published' AND author_id!='relay:original'
    AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 25`)
    .bind(match?Number(match[1]):Number.MAX_SAFE_INTEGER,match?.[2]??'').all<{id:string,created:number}>()
   feed=page.results.slice(0,24).map(x=>x.id)
@@ -105,7 +105,7 @@ export async function snapshot(db:D1Database, who:Identity, read?:Read):Promise<
   return {card,hasReport:visible&&!!r.has_report,modelUsed:visible?r.model_used:'',effortUsed:visible?r.effort_used:'',viaMcp:visible&&!!r.via_mcp,effort:depth(r),report:visible?r.report:"",inputs:visible?JSON.parse(r.inputs):[],space:r.space,id:r.id,parent:r.parent,title:visible?r.title:(r.status==='withdrawn'?'Withdrawn by author':'Removed by moderator'),alias:visible?(r.author_id==='relay:original'?'Researchfold':r.alias):'',kind:visible?r.kind:'Unavailable',topic:visible?r.topic:'Other',body:visible?r.body:'',limitation:visible?r.limitation:'',question:visible?r.question:'',sources:visible?JSON.parse(r.sources):[],created:r.created,assisted:!!r.assisted,basis:visible?r.basis:'',status:r.status,mine:!!who&&who.uid===r.author_id,original:r.author_id==='relay:original'}
  })
  const flags=who?.admin?(await db.prepare("SELECT entry,reason FROM reports ORDER BY created DESC").all<{entry:string,reason:string}>()).results:[]
- const current=read?.mode==='space'?read.space:read?.mode==='feed'?'ms':read?.mode==='branch'?items[0]?.space:undefined
+ const current=includeDirectory?undefined:read?.mode==='space'?read.space:read?.mode==='branch'?items[0]?.space:undefined
  const spaces=(await db.prepare(`SELECT id,title,description,
   CASE WHEN id!='ms' AND (owner_id=? OR ?=1) THEN 1 ELSE 0 END AS permitted
   FROM spaces WHERE archived=0

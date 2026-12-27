@@ -29,7 +29,7 @@ function category(n:Note):Category{
  return 'Finding'
 }
 export function network(items:Note[],space:string):Network{
- const entries=items.filter(n=>n.space===space&&n.status==='published')
+ const entries=items.filter(n=>(!space||n.space===space)&&n.status==='published')
  const nodes=new Map<string,Point>(),links:Edge[]=[]
  for(const note of entries)nodes.set(note.id,{id:note.id,title:note.title,kind:category(note),note,degree:0})
  function add(from:string,to:string,relation:Edge['relation']){

@@ -14,9 +14,18 @@ export function readKey(params: URLSearchParams) {
   const view=params.get('view')||'explore'
   const id=params.get('finding')||params.get('write')?.replace(/^m-/,'')
   if(id&&id!=='new')return 'branch='+encodeURIComponent(id)
-  if(['saved','mine','moderation','spaces','new-space'].includes(view))return 'all'
-  const space=params.get('space')||'ms'
-  if(space==='ms'&&view==='explore'&&!params.get('write')&&!params.get('q')&&
+  if(['spaces','new-space'].includes(view))return 'all'
+  const space=params.get('space')||(id==='new'?'ms':'')
+  if(!space&&view==='explore'&&!params.get('write')&&!params.get('q')&&
     !params.get('sort')&&!params.get('topic'))return 'feed=1'
-  return 'space='+encodeURIComponent(space)
+  return space?'space='+encodeURIComponent(space):'all'
+}
+
+// A changed space keeps the view, never an old finding, draft, graph focus or filter.
+export function spacePath(id:string,view='explore',tree=false){
+ const params=new URLSearchParams()
+ if(view!=='explore')params.set('view',view)
+ if(id)params.set('space',id)
+ if(view==='graph'&&tree)params.set('layout','tree')
+ return params.size?'/?'+params:'/'
 }

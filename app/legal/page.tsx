@@ -1,9 +1,16 @@
 import './legal.css'
+import {SpacePicker} from '../space-picker'
+import {db} from '@/lib/server'
+export const dynamic='force-dynamic'
 
 export const metadata={title:'Terms, privacy and reuse · Researchfold'}
-export default function Legal(){
+export default async function Legal(){
+ let spaces:{id:string,title:string}[]=[]
+ try{
+  spaces=(await db().prepare('SELECT id,title FROM spaces WHERE archived=0 ORDER BY created,id').all<{id:string,title:string}>()).results
+ }catch{/* Keep the legal page available during database outages. */}
  return <main className="legal-page">
- <a href="/" className="brand"><img src="/favicon.svg" alt="" width="32" height="32"/>researchfold</a>
+ <div className="legal-nav"><a href="/" className="brand"><img src="/favicon.svg" alt="" width="32" height="32"/>researchfold</a><SpacePicker spaces={spaces}/></div>
  <div className="legal-intro"><strong>Private preview · Draft of 26 December 2026</strong>
  <h1>Terms and privacy</h1>
  <p>Share research from public sources. Keep personal details out of posts and drafts. Check the original studies before relying on any finding.</p></div>

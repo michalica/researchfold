@@ -29,13 +29,14 @@ export function Save({n,a}:{n:Note,a:Actions}){
 export function Byline({n}:{n:Note}){
  return <span className="byline">{n.original?<img src="/favicon.svg" height="19" width="19" alt=""/>:<span className="av">{n.alias.slice(0,1).toUpperCase()}</span>}<b>{n.alias}</b>{n.assisted&&<span className={n.viaMcp?'assisted agent':'assisted'} title={n.viaMcp?'Published directly by an agent via MCP':'AI-assisted'}><Sparkles size={14}/> {n.viaMcp?'Agent via MCP':'AI-assisted'}</span>}</span>
 }
-export function Entry({n,all,a,mode}:{n:Note,all:Note[],a:Actions,mode:string}){
+export function Entry({n,all,a,mode,spaceLink}:{n:Note,all:Note[],a:Actions,mode:string,spaceLink?:React.ReactNode}){
  const practice=usePractice()
  const qs=mode==='questions',group=mode==='chains',branch=n.card?[]:chainFor(n,all).filter(live),length=n.card?.chain??branch.length,ext=length-1
  const refs=new Set((group?branch:[n]).flatMap(b=>b.sources.map(s=>s.url)))
  const t=tile(n),task=qs||isTask(n),answers=n.card?[]:directAnswers(n,all)
  const answerCount=n.card?.answers??answers.length
  return <article className="entry">
+  {spaceLink}
   <div className="entry-top">{task&&!group?<Badge kind={effortLabel(n.effort)} size={questionSize(n.effort)}/>:group?<span className="badge green"><GitFork size={15}/>Research chain</span>:<Badge kind={n.kind} size={entrySize(n,all)}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span><Save n={n} a={a}/></div>
   <a className="summary" href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n,group)}}}>
    <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'answer')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>

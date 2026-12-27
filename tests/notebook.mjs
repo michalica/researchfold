@@ -449,14 +449,21 @@ try{
 console.log('PASS | Local Google identity fixtures for valid, invalid and expired credentials, no moderator access.')
 {
 
-const {mergeFeed,readKey}=await import('../lib/pages')
+const {mergeFeed,readKey,spacePath}=await import('../lib/pages')
 const {webSnapshot}=await import('../lib/repository')
 const readFrom=query=>readKey(new URLSearchParams(query))
 assert.equal(readFrom(''),'feed=1')
 assert.equal(readFrom('view=graph&space=ms'),'space=ms')
 assert.equal(readFrom('write=m-two-scans&draft=secret'),'branch=two-scans')
 assert.equal(readFrom('view=saved'),'all')
-assert.equal(readFrom('q=private'),'space=ms')
+assert.equal(readFrom('q=private'),'all')
+assert.equal(readFrom('space=ms'),'space=ms')
+assert.equal(readFrom('view=graph'),'all')
+assert.equal(readFrom('write=new'),'space=ms')
+assert.equal(spacePath(''),'/')
+assert.equal(spacePath('ms'),'/?space=ms')
+assert.equal(spacePath('other','graph',true),'/?view=graph&space=other&layout=tree')
+assert.equal(spacePath('','how'),'/?view=how')
 const branchPage=await webSnapshot(db,a,'branch=two-scans')
 assert.equal(branchPage.readKey,'branch=two-scans')
 assert.deepEqual(new Set(branchPage.items.map(x=>x.id)),new Set(chainFor(first.items.find(n=>n.id==='two-scans'),(await snapshot(db,a)).items).map(x=>x.id)))
@@ -486,7 +493,7 @@ while(page.cursor){
  assert.ok(next.feed.every(id=>!page.feed.includes(id)))
  page=mergeFeed(page,next)
 }
-assert.deepEqual(new Set(page.items.map(n=>n.id)),new Set(all.items.filter(n=>n.space==='ms'&&n.status==='published').map(n=>n.id)))
+assert.deepEqual(new Set(page.items.map(n=>n.id)),new Set(all.items.filter(n=>all.spaces.some(s=>s.id===n.space)&&n.status==='published').map(n=>n.id)))
 for(const n of page.items){
  if(n.status!=='published')continue
  const answers=directAnswers(n,all.items)
@@ -602,6 +609,24 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  await assert.rejects(update(db,b,{action:'ask',space:third.id,draft:q}),/archived/)
  await assert.rejects(create({title:'Fourth study'}),e=>e.status===409)
  await assert.rejects(update(db,admin,{action:'archive-space',id:'ms'}))
+ const {webSnapshot}=await import('../lib/repository')
+ const landing=await webSnapshot(db,null,'feed=1')
+ let combined=landing
+ while(combined.cursor)combined=(await import('../lib/pages')).mergeFeed(combined,await webSnapshot(db,null,'feed=1',combined.cursor))
+ assert(combined.items.some(n=>n.id===posted.id&&n.card))
+ assert(combined.items.some(n=>n.space==='ms'))
+ assert(!combined.items.some(n=>n.space===third.id))
+ for(const key of ['space='+second.id,'branch='+posted.id]){
+  const scoped=await webSnapshot(db,null,key)
+  assert(scoped.spaces.some(s=>s.id===room.id)&&scoped.spaces.some(s=>s.id==='ms'))
+  assert(!scoped.spaces.some(s=>s.id===third.id))
+  assert.deepEqual(scoped.items.map(n=>n.id),[posted.id])
+ }
+ const {network}=await import('../lib/graph')
+ const visible=combined.items.filter(n=>n.status==='published')
+ assert(network(visible,'').nodes.some(n=>n.id===posted.id))
+ assert(!network(visible,'ms').nodes.some(n=>n.id===posted.id))
+ console.log('PASS | Global paginated discovery, space selector on detail pages, scoped content and graph.')
  console.log('PASS | Empty spaces, optional fields, first web finding, MCP question, withdrawals, archive permissions and daily limit.')
 }
 {
