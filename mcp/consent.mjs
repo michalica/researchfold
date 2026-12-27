@@ -6,7 +6,9 @@ const esc=value=>String(value).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function page(title,body,headers=new Headers(),status=200){
  headers.set('Content-Type','text/html; charset=utf-8')
  headers.set('Cache-Control','private, no-store')
- headers.set('Referrer-Policy','no-referrer')
+ // A no-referrer document sends Origin: null on native form POSTs.
+ // Keep the origin for CSRF checks without disclosing OAuth query parameters.
+ headers.set('Referrer-Policy','strict-origin')
  headers.set('X-Frame-Options','DENY')
  headers.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Researchfold</title>

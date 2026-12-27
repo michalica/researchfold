@@ -70,12 +70,18 @@ const field=(html,key)=>html.match(new RegExp('name="'+key+'" value="([^"]+)"'))
 async function grant(write,decision='approve'){
  const page=await send(start,{headers})
  assert.equal(page.status,200)
+ assert.equal(page.headers.get('referrer-policy'),'strict-origin')
  const html=await page.text()
+ if(process.argv.includes('--browser')&&decision==='deny'){
+  const {checkPost}=await import('./oauth-browser.mjs')
+  await checkPost(html,page.headers)
+ }
  assert.ok(!html.includes('<app>'))
  const cookies=page.headers.get('set-cookie').split(';')[0]
  const data={account:field(html,'account'),handle:field(html,'handle'),decision,...(write?{write:'yes'}:{})}
  const submit=post(data,{origin:site,cookie:cookie+'; '+cookies})
  assert.equal((await send(authorize,post(data,{cookie,origin:'https://example.com'}))).status,403)
+ assert.equal((await send(authorize,post(data,{...submit.headers,origin:'null'}))).status,403)
  const result=await send(authorize,submit)
  assert.equal(result.status,303)
  assert.equal((await send(authorize,submit)).status,400)
