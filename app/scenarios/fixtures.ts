@@ -93,7 +93,7 @@ export function exampleReply(parent:Note|null,items:Note[],selected?:string[],mi
    if(next){
     const refs=next.sources.map(s=>s.url)
     const report=next.report||next.body+' '+refs.map((_,i)=>'['+(i+1)+']').join(' ')+'\n\nSearch log\nPractice reading of the linked trial materials.'
-    return ['[TITLE]',next.title,'[FINDING]',next.body,'[LIMITATION]',next.limitation,'[NEXT QUESTION]',next.id==='exception'?sampleQuestion:'Which scan schedule was used most often?','[DEPTH]','Deep','[TYPE]',next.kind,'[TOPIC]','MRI & imaging','[EVIDENCE]',next.basis,'[MODEL]','Demo model','[EFFORT]','Medium','[REPORT]',report,'[SOURCES]',...(missing?[]:refs),'[END]'].join('\n')
+    return ['[TITLE]',next.title,'[FINDING]',next.body,'[LIMITATION]',next.limitation,'[QUESTION]',next.id==='exception'?sampleQuestion:'Which scan schedule was used most often?','[DEPTH]','Deep','[TYPE]',next.kind,'[TOPIC]','MRI & imaging','[EVIDENCE]',next.basis,'[MODEL]','Demo model','[EFFORT]','Medium','[REPORT]',report,'[SOURCES]',...(missing?[]:refs),'[END]'].join('\n')
    }
  }
  const generic='This practice reply shows how to enter a finding, document a source and identify a remaining question. Replace this text and the sample link with your own example.'
@@ -114,6 +114,6 @@ export function exampleReply(parent:Note|null,items:Note[],selected?:string[],mi
  const body=main+(variants?' This is practice contribution '+(variants+1)+'.':'')
  const limitation=core?caveat:'Practice data only. This example makes no research claim.'
  const text=quick?['Title: '+title,'Answer: '+body,'Limitation: '+limitation,'Model: Demo model','Effort: Low','Sources:']:
-   ['[TITLE]',title,'[FINDING]',body,'[LIMITATION]',limitation,'[NEXT QUESTION]',core?sampleQuestion:'Which source would provide an independent check?','[DEPTH]','Deep','[TYPE]',selected?'Synthesis':parent?'Extends':'Method','[TOPIC]',core?'MRI & imaging':'Other','[EVIDENCE]',same?'Same dataset':core?'Published research':'Proposed test','[MODEL]','Demo model','[EFFORT]','Medium','[REPORT]',report,'[SOURCES]']
+   ['[TITLE]',title,'[FINDING]',body,'[LIMITATION]',limitation,'[QUESTION]',core?sampleQuestion:'Which source would provide an independent check?','[DEPTH]','Deep','[TYPE]',selected?'Synthesis':parent?'Extends':'Method','[TOPIC]',core?'MRI & imaging':'Other','[EVIDENCE]',same?'Same dataset':core?'Published research':'Proposed test','[MODEL]','Demo model','[EFFORT]','Medium','[REPORT]',report,'[SOURCES]']
  return [...text,...(missing?[]:refs),'[END]'].join('\n')
 }

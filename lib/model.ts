@@ -16,7 +16,9 @@ export type Source={label:string,url:string}
 export type Effort='quick'|'deep'
 export const maxSources=20
 export const maxReport=24000
-export const effortLabel=(e?:Effort)=>e==='quick'?'Quick question':'Deep research'
+export const effortLabel=(e?:Effort)=>e==='quick'?'Quick research':'Deep research'
+// Preserve the stored kind for validation, synthesis and older records.
+export const kindLabel=(kind:string)=>kind==='Quick answer'?'Finding':kind
 export const isTask=(n:Note)=>n.kind==='Open question'||n.kind==='Question'
 export const isAnswer=(n:Note)=>!isTask(n)&&n.kind!=='Synthesis'
 export const directAnswers=(n:Note,items:Note[])=>items.filter(x=>x.space===n.space&&x.parent===n.id&&x.status==='published'&&isAnswer(x))
@@ -70,7 +72,7 @@ export function normalize(raw:Draft,follow:boolean) {
  const title=quick&&!raw.title?.trim()?body.replace(/\s+/g,' ').slice(0,90):read('title',quick?2:8,140,'Title').replace(/\s+/g,' ')
  const report=read('report',0,maxReport,'Research report')
  const limitation=read('limitation',quick?0:12,850,'Limitations')
- const question=read('question',raw.question?.trim()?10:0,340,'Next question')
+ const question=read('question',raw.question?.trim()?10:0,340,'Question')
  const modelUsed=parseModel(raw.modelUsed),effortUsed=parseEffort(raw.effortUsed)
  if(raw.modelUsed&&(typeof raw.modelUsed!=='string'||(raw.modelUsed.trim()&&!modelUsed)))throw new Error('Enter just the AI model name or leave it blank.')
  if(raw.effortUsed&&(typeof raw.effortUsed!=='string'||(raw.effortUsed.trim()&&!effortUsed)))throw new Error('Choose a listed AI effort or leave it blank.')

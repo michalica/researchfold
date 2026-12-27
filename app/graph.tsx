@@ -5,12 +5,12 @@ import type {NodeObject,ForceGraphMethods} from 'react-force-graph-2d'
 import {Plus,Minus,Maximize,Search,ArrowUpRight,Network as GraphIcon,ChevronRight,X} from 'lucide-react'
 import {BranchTree} from './branch-tree'
 import {treeRoots,ancestry,network,neighborhood,colors,type Point,type Edge,type Network,type SourceMode} from '@/lib/graph'
-import {neat,type Note} from '@/lib/model'
+import {kindLabel,neat,type Note} from '@/lib/model'
 import './graph.css'
 
 type Dot=NodeObject<Point>
 type Engine=ForceGraphMethods<Dot,Edge>
-const opposite={'cites':'Cited by','uses':'Used in synthesis','follows':'Follow-up','answers':'Answer','combines':'Synthesis','builds on':'Extended by'}
+const opposite={'cites':'Cited by','uses':'Used in synthesis','follows':'Related question','answers':'Finding','combines':'Synthesis','builds on':'Extended by'}
 const radius=(p:Point)=>p.url?5+Math.min(p.degree-1,5):8+Math.min(p.degree,7)
 function MapCanvas({graph,chosen,pick,path,center,initial}:{initial?:string,path:Set<string>,center:number,graph:Network,chosen:string,pick:(id:string)=>void}){
  const ref=useRef<Engine|undefined>(undefined),box=useRef<HTMLDivElement>(null)
@@ -220,7 +220,7 @@ export function ResearchMap({items,space,subject,focus,open,scope,tree,layout}:P
  <div className="map-find"><Search size={17}/><input aria-label="Find a node" placeholder="Find a node" value={query} onChange={e=>{search(e.target.value);showList(true)}} onKeyDown={e=>{if(e.key==='Escape')pick(chosen.id)}}/>
  <button className="textbtn" onClick={()=>list?pick(chosen.id):showList(true)}>{list?<X size={18} aria-label="Close list"/>:'List'}</button></div>
  {list?<><small>{matches.length} {matches.length===1?'result':'results'}</small>{matches.map(n=>row(n,n.kind))}</>:<>
- <div aria-live="polite"><div className="map-type"><Key kind={chosen.kind}/>{origin===chosen?'Origin · ':''}{chosen.note?.kind||'Source'}</div>
+ <div aria-live="polite"><div className="map-type"><Key kind={chosen.kind}/>{origin===chosen?'Origin · ':''}{chosen.note?kindLabel(chosen.note.kind):'Source'}</div>
  <h2>{chosen.title}</h2>
  {chosen.note?<><p>{chosen.note.topic}{chosen.note.question?' · Open for answers':''}</p>
  <button className="btn primary full" onClick={()=>open(chosen.note!)}>Open entry <ArrowUpRight size={16}/></button>
@@ -233,6 +233,6 @@ export function ResearchMap({items,space,subject,focus,open,scope,tree,layout}:P
  {!edges.length&&<p>No connections in this view. Try all sources or the global graph.</p>}
  </>}
  </section></div>
- <p className="map-caption"> {globalTree&&'Dashed lines group the chains in this space. '}{tree?'Arrows follow the parent of each entry. The highlighted path leads back to the earliest visible entry. Select a synthesis to see its inputs in the details panel.':'Rings mark origins. Arrows lead from earlier contributions to follow-ups and syntheses. Dashed lines show citations. Shared sources may describe the same study.'}</p>
+ <p className="map-caption"> {globalTree&&'Dashed lines group the chains in this space. '}{tree?'Arrows follow the parent of each entry. The highlighted path leads back to the earliest visible entry. Select a synthesis to see its inputs in the details panel.':'Rings mark origins. Arrows lead from earlier contributions to related questions, findings and syntheses. Dashed lines show citations. Shared sources may describe the same study.'}</p>
  </section>
 }

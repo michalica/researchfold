@@ -3,7 +3,7 @@ import {SizeTag} from './workload'
 import {entrySize,workSize,questionSize,defaultSelection,reported,type Size} from '@/lib/workload'
 import {usePractice} from './practice'
 import {Bookmark,BookOpen,Link2,GitFork,FlaskConical,ChartNoAxesCombined,FileText,Lightbulb,Plus,Scale,BookOpenCheck,Sparkles,Microscope,GitBranch,Check,CircleHelp,Download,ChevronDown,ExternalLink} from 'lucide-react'
-import {nextWork,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
+import {kindLabel,nextWork,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
 export type Actions={
  graph:(n:Note)=>void
  signIn:string|null
@@ -12,12 +12,12 @@ export type Actions={
 export const live=(n:Note)=>n.status==='published'
 export const count=(n:number,s:string)=>n+' '+(n===1?s:s==='entry'?'entries':s+'s')
 export function date(t:number){return new Date(t).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})}
-export const colors:Record<string,string>={'Quick question':'orange','Deep research':'purple','Quick answer':'blue','Synthesis':'green','Analysis':'green','Study summary':'blue','Hypothesis':'purple','Challenges':'orange','Extends':'green','Supports':'green','Replicates':'blue','Method':'purple'}
+export const colors:Record<string,string>={'Quick research':'orange','Deep research':'purple','Quick answer':'blue','Synthesis':'green','Analysis':'green','Study summary':'blue','Hypothesis':'purple','Challenges':'orange','Extends':'green','Supports':'green','Replicates':'blue','Method':'purple'}
 export function KindIcon({kind,size=15}:{kind:string,size?:number}){
- const I=kind==='Quick question'?CircleHelp:kind==='Synthesis'?GitFork:kind==='Deep research'?Microscope:kind==='Hypothesis'?Lightbulb:kind==='Challenges'?Scale:kind==='Study summary'?BookOpen:kind==='Analysis'?ChartNoAxesCombined:kind==='Extends'?GitBranch:kind==='Supports'?Check:kind==='Replicates'?BookOpenCheck:FlaskConical
+ const I=kind==='Quick research'?CircleHelp:kind==='Synthesis'?GitFork:kind==='Deep research'?Microscope:kind==='Hypothesis'?Lightbulb:kind==='Challenges'?Scale:kind==='Study summary'?BookOpen:kind==='Analysis'?ChartNoAxesCombined:kind==='Extends'?GitBranch:kind==='Supports'?Check:kind==='Replicates'?BookOpenCheck:FlaskConical
  return <I size={size} strokeWidth={2}/>
 }
-export function Badge({kind,size}:{kind:string,size?:Size}){return <span title={relationHelp[kind]} className={'badge '+(colors[kind]||'gray')}><KindIcon kind={kind}/>{kind}<SizeTag size={size}/></span>}
+export function Badge({kind,size}:{kind:string,size?:Size}){return <span title={relationHelp[kind]} className={'badge '+(colors[kind]||'gray')}><KindIcon kind={kind}/>{kindLabel(kind)}<SizeTag size={size}/></span>}
 function tile(n:Note){
  if(isTask(n))return -1
  return ['MRI & imaging','Hand function','Myelin repair','Biomarkers','Treatment','Progression'].indexOf(n.topic)
@@ -39,12 +39,12 @@ export function Entry({n,all,a,mode,spaceLink}:{n:Note,all:Note[],a:Actions,mode
   {spaceLink}
   <div className="entry-top">{task&&!group?<Badge kind={effortLabel(n.effort)} size={questionSize(n.effort)}/>:group?<span className="badge green"><GitFork size={15}/>Research chain</span>:<Badge kind={n.kind} size={entrySize(n,all)}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span><Save n={n} a={a}/></div>
   <a className="summary" href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n,group)}}}>
-   <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'answer')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>
+   <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'finding')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>
    {!qs&&t>=0&&<div className={'tile t'+t} aria-hidden="true"/>}
   </a>
   <div className="meta"><Byline n={n}/>{!!refs.size&&<button className="source-count" onClick={()=>a.open(n)}><FileText size={16}/>{count(refs.size,'source')}</button>}
    {!task&&(group||ext>0)?<button onClick={()=>a.open(n,true)}><GitFork size={17}/>{count(length,'entry')} in chain</button>:null}
-   {a.signIn?<button className="take" onClick={()=>a.open(n,group)}>{group?'View chain':task?'View question':'Read finding'}</button>:<button className="take" onClick={()=>n.question?a.write(n):a.ask(n)}>{!n.question?'Ask follow-up':answerCount?'Add an answer':'Help answer'}</button>}
+   {a.signIn?<button className="take" onClick={()=>a.open(n,group)}>{group?'View chain':task?'View question':'Read finding'}</button>:<button className="take" onClick={()=>n.question?a.write(n):a.ask(n)}>{!n.question?'Ask a question':answerCount?'Add a finding':'Help answer'}</button>}
   </div>
  </article>
 }
@@ -64,7 +64,7 @@ export function Featured({all,a,space,go}:{all:Note[],a:Actions,space:string,go:
    <h3><GitFork size={21} color="var(--green)"/>Featured chain</h3>
    <div className="timeline">{path.map((n,i)=><button onClick={()=>a.open(n)} key={n.id}>
     <span className={'node '+colors[n.kind]}><KindIcon kind={n.kind} size={16}/></span>
-    <div><b className={colors[n.kind]}>{isTask(n)?effortLabel(n.effort):n.kind}</b><span>{n.title}</span></div>
+    <div><b className={colors[n.kind]}>{isTask(n)?effortLabel(n.effort):kindLabel(n.kind)}</b><span>{n.title}</span></div>
    </button>)}</div>
    <button className="btn full" onClick={()=>a.open(path[0],true)}><GitBranch size={17}/>View full chain</button>
  </section>}
@@ -80,7 +80,7 @@ function Branches({node,all,chosen,a,level}:{node:Note,all:Note[],chosen:Note,a:
  const children=all.filter(x=>x.parent===node.id)
  return <li><button className={'treeitem '+(node.id===chosen.id?'selected':'')} onClick={()=>a.open(node)}>
   <span className={'node '+colors[node.kind]}><KindIcon kind={node.kind} size={15}/></span>
-  <span><b className={colors[node.kind]}>{isTask(node)?effortLabel(node.effort):node.kind}</b><span>{node.title}</span></span>
+  <span><b className={colors[node.kind]}>{isTask(node)?effortLabel(node.effort):kindLabel(node.kind)}</b><span>{node.title}</span></span>
  </button>{!!children.length&&<ul className={level>=3?'flat':''}>{children.map(c=><Branches key={c.id} node={c} chosen={chosen} all={all} a={a} level={level+1}/>)}</ul>}</li>
 }
 function SourceList({n}:{n:Note}){
@@ -115,27 +115,27 @@ export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(nam
  <Related label="Contributions used in this synthesis" rows={inputs} a={a}/>
  {!!n.sources.length&&<><h3 className="sourcetitle"><BookOpen size={19}/>Sources</h3><SourceList n={n}/></>}
  <section className="questionbox">
- {n.question&&!task&&<><span className="eyebrow">Next question · {effortLabel(n.effort)} <SizeTag size={questionSize(n.effort)}/></span><h2>{n.question}</h2></>}
- {n.question?<p className="answer-count">{count(answers.length,'answer')} · {count(links.size,'distinct source link')} · Open for more answers</p>:<h2>Where should this research go next?</h2>}
+ {n.question&&!task&&<><span className="eyebrow">Question · {effortLabel(n.effort)} <SizeTag size={questionSize(n.effort)}/></span><h2>{n.question}</h2></>}
+ {n.question?<p className="answer-count">{count(answers.length,'finding')} · {count(links.size,'distinct source link')} · Open for more findings</p>:<h2>Where should this research go next?</h2>}
  {guidance.synthesisReason&&<p className="synthesis-note">{guidance.work==='synthesis'&&<b>{guidance.synthesisPriority==='high'?'High priority for synthesis. ':guidance.synthesisPriority==='low'?'Optional comparison. ':'Suggested synthesis. '}</b>}{guidance.synthesisReason}</p>}
  <div className="actions">
  {a.signIn?<a className="btn primary" href={a.signIn} target="_top">Sign in to contribute</a>:<>
- {n.question&&<button className="btn primary" onClick={()=>a.write(n)}>{answers.length?'Add an answer':'Help answer'}</button>}
- <button className={'btn '+(!n.question?'primary':'')} onClick={()=>a.ask(n)}>Ask a follow-up</button>
+ {n.question&&<button className="btn primary" onClick={()=>a.write(n)}>{answers.length?'Add a finding':'Help answer'}</button>}
+ <button className={'btn '+(!n.question?'primary':'')} onClick={()=>a.ask(n)}>Ask a question</button>
  {canSynthesize&&<button className="textbtn" aria-label="Synthesize findings" onClick={()=>a.synthesize(n)}><GitFork size={16}/>Synthesize findings <SizeTag size={workSize(n,all,guidance.suggestedInputs??defaultSelection(n,choices))}/></button>}
  </>}
  </div></section>
- {answers.length>0&&<section className="comparisons"><h3>{answers.length>1?'Compare answers':'Answer'}</h3>
- {answers.length>1&&<small>Different links may describe the same study. Check which data each answer uses.</small>}
+ {answers.length>0&&<section className="comparisons"><h3>{answers.length>1?'Compare findings':'Finding'}</h3>
+ {answers.length>1&&<small>Different links may describe the same study. Check which data each finding uses.</small>}
  {answers.map(x=><article key={x.id} className="response">
  <div className="response-head"><Badge kind={x.kind} size={entrySize(x,all)}/><Byline n={x}/></div>
  {reported(x)&&<small className="reported-ai">Contributor reported · {reported(x)}</small>}
  <button onClick={()=>a.open(x)}>{x.title}</button>
  {x.body!==x.title&&<p>{x.body}</p>}
  {x.limitation&&<small>{x.limitation}</small>}
- <div className="response-foot"><button className="textbtn" onClick={()=>a.open(x)}>Open {x.report?'report':'answer'} · {count(x.sources.length,'source')}</button>{!a.signIn&&<button className="textbtn" onClick={()=>a.ask(x)}>Ask a follow-up</button>}</div>
+ <div className="response-foot"><button className="textbtn" onClick={()=>a.open(x)}>Open {x.report?'report':'finding'} · {count(x.sources.length,'source')}</button>{!a.signIn&&<button className="textbtn" onClick={()=>a.ask(x)}>Ask a question</button>}</div>
  </article>)}</section>}
- <Related label="Follow-up questions" rows={children.filter(isTask)} a={a}/>
+ <Related label="Related questions" rows={children.filter(isTask)} a={a}/>
  <Related label="Syntheses" rows={children.filter(x=>x.kind==='Synthesis')} a={a}/>
  {!a.signIn&&(n.mine||admin)&&<div className="actions manage">{n.mine&&<button className="textbtn" onClick={()=>act('withdraw')}>Withdraw my post</button>}{admin&&<button className="textbtn" onClick={()=>act('remove')}>Remove as moderator</button>}</div>}
  </>:<p>The original text is unavailable. Related contributions are preserved in the chain.</p>}

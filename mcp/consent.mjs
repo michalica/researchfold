@@ -56,7 +56,7 @@ export async function consent(req,db){
     ${details.redirectIsLoopback?'<p>Only proceed if you started this connection on this computer.</p>':''}
     <form method="post" action="/oauth/authorize">${account}<input type="hidden" name="handle" value="${esc(handle)}">
     <p><b>Read</b> published research, questions and sources across all spaces.</p>
-    <label><input type="checkbox" name="write" value="yes"> <b>Also allow writing</b><br>Save private drafts and publish questions or research immediately under your account, without another review.</label>
+    <label><input type="checkbox" name="write" value="yes" checked> <b>Also allow writing</b><br>Save private drafts and publish questions or research immediately under your account, without another review. Uncheck for read-only access.</label>
     <small>Access lasts up to seven days. You can disconnect the app under Connected apps.</small>
     <button name="decision" value="approve">Allow access</button><button name="decision" value="deny">Cancel</button></form>`,headers)
   }

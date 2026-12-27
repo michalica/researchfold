@@ -1,4 +1,5 @@
 'use client'
+import {LoadingIndicator,Spinner} from './loading-indicator'
 import {SpacePicker} from './space-picker'
 import {ResearchRibbon} from './research-ribbon'
 import {mergeFeed,readKey,spacePath} from '@/lib/pages'
@@ -6,7 +7,7 @@ import {PolicyLinks} from './policy-links'
 import {usePractice} from './practice'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Bookmark,Download,Search,X,Plus,Menu,SlidersHorizontal,Sparkles,GitFork,FlaskConical,BookOpen,Home,LogOut,UserRound,Shield,Check,Rows3,CircleHelp,Link2,PenLine,ChevronDown,Flag} from 'lucide-react'
-import {type Note,type Snapshot,chainIndex,directAnswers,questionQueue,neat} from '@/lib/model'
+import {kindLabel,type Note,type Snapshot,chainIndex,directAnswers,questionQueue,neat} from '@/lib/model'
 import {ResearchMap} from './graph'
 import {How} from './how'
 import {QuestionForm} from './questions'
@@ -20,7 +21,7 @@ import {type Actions,count,Featured,Entry,Detail,live} from './notebook'
 
 const tabs=[['explore','Explore'],['chains','Chains'],['graph','Graph'],['spaces','Spaces'],['how','How it works']]
 const options=['Recommended','Newest','Most connected']
-const searchFor=(n:Note)=>neat([n.alias,n.title,n.topic,n.kind,n.body,n.report,n.question,n.basis,n.limitation,...n.sources.flatMap(s=>[s.url,s.label])].join(' '))
+const searchFor=(n:Note)=>neat([n.alias,n.title,n.topic,n.kind,kindLabel(n.kind),n.body,n.report,n.question,n.basis,n.limitation,...n.sources.flatMap(s=>[s.url,s.label])].join(' '))
 const intro:Record<string,string[]>={
  chains:['Research chains','Follow an original finding through its extensions and challenges. Select any step to continue the chain.'],
  saved:['Saved findings','Your bookmarks are stored in this browser on this device.'],
@@ -277,7 +278,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  return <div style={{display:'contents'}} onClick={authLink}>
  <header><div className="wrap header">{brand}<SpacePicker spaces={Array.from(rooms.values())} value={space} change={switchSpace}/><nav>{links}</nav>
  <div className="right"><button className={'bare savelink '+(view==='saved'?'active':'')} aria-label="Saved findings" onClick={()=>go('saved')}><Bookmark size={19}/><span>Saved</span></button>{auth}
- {!incomplete&&data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Add an answer':'Help answer'):'Ask follow-up'}</button>}
+ {!incomplete&&data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Add a finding':'Help answer'):'Ask a question'}</button>}
  <button className="bare mobmenu" aria-label="Menu" aria-expanded={menu} onClick={()=>{setMenu(!menu);setProfile(false)}}>{menu?<X/>:<Menu/>}</button></div>
  </div>{menu&&<div className="mobilelinks">{links}<button onClick={()=>go('saved')}>Saved findings</button>{data.member?<><button onClick={()=>go('mine')}>My findings</button>{data.admin&&<button onClick={()=>go('moderation')}>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a href={signOut} target="_top">Sign out</a></>:<a href={logIn} target="_top">Sign in</a>}</div>}</header>
  {front&&<section className={'hero'+(!space?' global-hero':' generic')}><div className="wrap">
@@ -292,7 +293,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  {!front&&<button className="crumb" onClick={()=>go('explore')}><Home size={16}/> {subject}</button>}
   {!incomplete&&archived&&!failure&&!['spaces','new-space'].includes(view)&&<div className="notice">This space is closed or unavailable. You can still read any remaining posts. <button className="textbtn" onClick={()=>go('spaces')}>Browse active spaces</button></div>}
  {failure&&<div className="notice" role="alert">Couldn’t load the latest posts. <button className="textbtn" onClick={refresh}>Try again</button></div>}
- {incomplete?(!failure&&<p role="status">Loading notebook…</p>):fid?(finding?<Detail n={finding} all={data.items} a={a} act={act} admin={data.admin}/>:<div className="empty"><h2>Finding unavailable</h2><button className="btn" onClick={()=>go('explore')}>Explore findings</button></div>):view==='spaces'||(creatingSpace&&!data.member)?<Directory spaces={data.spaces??[]} items={data.items} show={id=>nav(linkFor(id))} create={()=>go('new-space')}/>:view==='new-space'?<NewSpace key={data.scope} member={data.member} signIn={logIn} cancel={()=>go('spaces')} save={async p=>{const out=await request(p);nav(linkFor(out.id),true,true);flash(practice?'Practice space created':'Space created. Share the link to invite others.')}}/>:view==='graph'?<ResearchMap subject={subject} key={space+':'+params.get('focus')+':'+params.get('layout')} tree={params.get('layout')==='tree'} layout={(tree,id)=>nav(graphPath(id)+(tree?'&layout=tree':''),false)} items={activeSpace} space={space} focus={params.get('focus')||''} scope={id=>nav(graphPath(id),false)} open={n=>a.open(n)}/>:view==='how'?<How a={a} space={space} go={go} example={activeSpace.find(n=>live(n)&&!n.parent&&activeSpace.some(x=>x.parent===n.id&&live(x)))}/>:<>
+ {incomplete?(!failure&&<LoadingIndicator label={fid?'Loading finding…':'Loading notebook…'}/>):fid?(finding?<Detail n={finding} all={data.items} a={a} act={act} admin={data.admin}/>:<div className="empty"><h2>Finding unavailable</h2><button className="btn" onClick={()=>go('explore')}>Explore findings</button></div>):view==='spaces'||(creatingSpace&&!data.member)?<Directory spaces={data.spaces??[]} items={data.items} show={id=>nav(linkFor(id))} create={()=>go('new-space')}/>:view==='new-space'?<NewSpace key={data.scope} member={data.member} signIn={logIn} cancel={()=>go('spaces')} save={async p=>{const out=await request(p);nav(linkFor(out.id),true,true);flash(practice?'Practice space created':'Space created. Share the link to invite others.')}}/>:view==='graph'?<ResearchMap subject={subject} key={space+':'+params.get('focus')+':'+params.get('layout')} tree={params.get('layout')==='tree'} layout={(tree,id)=>nav(graphPath(id)+(tree?'&layout=tree':''),false)} items={activeSpace} space={space} focus={params.get('focus')||''} scope={id=>nav(graphPath(id),false)} open={n=>a.open(n)}/>:view==='how'?<How a={a} space={space} go={go} example={activeSpace.find(n=>live(n)&&!n.parent&&activeSpace.some(x=>x.parent===n.id&&live(x)))}/>:<>
  {intro[view]&&<div className="intro"><h1>{intro[view][0]}</h1><p>{intro[view][1]}</p></div>}
  <div className="grid" id="browse"><section className="feed">
  <div className="toolbar">
@@ -305,9 +306,9 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  {(q||topic!=='All topics'||sort!==options[0])&&<div className="results"><span>{count(rows.length,'result')}{topic!=='All topics'?' in '+topic:''}{q?' for “'+q+'”':''} · {sort}</span><button className="textbtn" onClick={()=>go(view)}>Clear</button></div>}
  {view==='questions'&&<>
  <div className="question-actions"><div className="task-filters" role="group" aria-label="Research depth">
- {([['all','All'],['quick','Quick questions'],['deep','Deep research']] as const).map(([v,label])=><button key={v} aria-pressed={effort===v} onClick={()=>set('effort',v==='all'?'':v)}>{label}</button>)}
+ {([['all','All'],['quick','Quick research'],['deep','Deep research']] as const).map(([v,label])=><button key={v} aria-pressed={effort===v} onClick={()=>set('effort',v==='all'?'':v)}>{label}</button>)}
  </div>{!archived&&<button className="textbtn" onClick={()=>a.ask(null)}><Plus size={16}/>Ask a question</button>}</div>
- <p className="questions-intro">Questions stay open for more answers. Compare the evidence or add an independent check.</p></>}
+ <p className="questions-intro">Questions stay open for more findings. Compare the evidence or add an independent check.</p></>}
  {view==='moderation'&&error&&<div className="error">{error}</div>}
  {rows.slice(0,limit).map(n=><div key={n.id}>{view==='moderation'&&data.admin&&<div className="notice">{data.flags.filter(f=>f.entry===n.id).map(f=>f.reason).join(' · ')} <button className="textbtn" disabled={postBusy} onClick={()=>moderate('dismiss',n.id)}>Dismiss reports</button></div>}<Entry n={n} all={data.items} a={a} mode={view} spaceLink={!space&&rooms.has(n.space)&&<button className="entry-space" onClick={()=>nav(linkFor(n.space))}><FlaskConical size={14}/>{rooms.get(n.space)?.title}</button>}/></div>)}
  {emptySpace&&<div className="empty">
@@ -318,7 +319,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  <button className="btn" onClick={()=>a.write(null,true)}>Share a finding</button>
  </div></div>}
  {!emptySpace&&!rows.length&&!failure&&<div className="empty"><BookOpen size={29}/><h2>{view==='saved'?'No saved findings yet':view==='moderation'?'No reports to review':'No matching findings'}</h2><p>{view==='saved'?'Use the bookmark icon on any finding to save it here.':'Try another topic or start a new question.'}</p><button className="btn" onClick={()=>go('explore')}>Explore all findings</button></div>}
- {(limit<rows.length||data.cursor)&&<button disabled={paging} className="btn more" onClick={more}>Show more {view==='questions'?'questions':view==='chains'?'chains':'findings'}<ChevronDown size={16}/></button>}
+ {(limit<rows.length||data.cursor)&&<button disabled={paging} aria-busy={paging} className="btn more" onClick={more}>{paging?'Loading':'Show more'} {view==='questions'?'questions':view==='chains'?'chains':'findings'}{paging?<Spinner/>:<ChevronDown size={16}/>}</button>}
  </section><Featured all={activeSpace} a={a} space={space} go={go}/></div>
  </>}
  </main>
@@ -342,7 +343,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  </Modal>}
  {data.member&&modal&&modal!=='destination'&&finding&&<Modal slim onClose={()=>setModal('')} label="Manage post">
  <h2>{modal==='withdraw'?'Withdraw your post?':'Remove this finding?'}</h2>
- <p>The text and sources will be removed. Other people’s follow-ups will remain available. This cannot be undone.</p>
+ <p>The text and sources will be removed. Other people’s contributions will remain available. This cannot be undone.</p>
  {error&&<p role="alert">{error}</p>}
  <div className="actions"><button disabled={postBusy} className="btn primary" onClick={()=>moderate(modal,finding.id)}>Confirm removal</button><button className="btn" onClick={()=>setModal('')}>Cancel</button></div>
  </Modal>}

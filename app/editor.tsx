@@ -1,9 +1,10 @@
 'use client'
+import {LoadingIndicator} from './loading-indicator'
 import {PolicyLinks} from './policy-links'
 import {useDraftStore,usePractice} from './practice'
 import {useEffect,useRef,useState, type MouseEvent} from 'react'
 import {Copy, Plus, Trash2, Check, Sparkles, ExternalLink, ChevronDown, Pencil, ClipboardPaste} from 'lucide-react'
-import {nextWork,relationHelp,type Note,type Draft,makeSource,topicList,bases,kinds,replies,normalize,evidenceFor,effortLabel,maxSources,maxReport} from '@/lib/model'
+import {kindLabel,nextWork,relationHelp,type Note,type Draft,makeSource,topicList,bases,kinds,replies,normalize,evidenceFor,effortLabel,maxSources,maxReport} from '@/lib/model'
 import {adaptDraft,makePrompt,assistantLink,canPrefill,type Assistant,blank,draftFromAnswer,copyText,unableToVerify} from '@/lib/research'
 
 import {Modal} from './modal'
@@ -206,9 +207,9 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  const msg=error&&<div className="error" role="alert" ref={message}>{error}</div>
  const draftFields=[
   ['title','Title',140,2,'Summarize your finding in one line'],
-  ['body',quick?'Answer':'Finding',quick?1500:5000,5,quick?'State the answer and where to check it.':'Explain one result in your own words'],
+  ['body','Finding',quick?1500:5000,5,quick?'State the answer and where to check it.':'Explain one result in your own words'],
   ['limitation',quick?'Caveat (optional)':'What’s still uncertain?',850,2,'What can’t this study tell us?'],
-  ['question','Next question (optional)',340,2,'What could someone else check?'],
+  ['question','Question (optional)',340,2,'What could someone else check?'],
  ] as const
  const notDone=missingFields(draft)
  const sourceFields=edit||missing.has('sources')
@@ -234,7 +235,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  }
  if(draftId&&!ready)return <Modal slim onClose={onClose} label="Private draft">
   <h2>Private draft</h2>
-  {error?<>{msg}<button className="btn full" onClick={onClose}>Back to research</button></>:<p role="status">Checking draft access…</p>}
+  {error?<>{msg}<button className="btn full" onClick={onClose}>Back to research</button></>:<LoadingIndicator label="Checking draft access…"/>}
  </Modal>
  const fix=notDone.size===1&&notDone.has('sources')?'Add a study link to finish.':'Fill in the missing details before sharing.'
  return <Modal onClose={()=>{if(!busy)onClose()}} label={mode==='ask'?'Contribute':'Review your finding'} variant={mode==='ask'?'contribute':'review'}>
@@ -260,17 +261,17 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
   {!waiting&&<div className="ai-pair">{assistant('ChatGPT')}{assistant('Claude')}</div>}
   {!practice&&!waiting&&usable&&<small className="chat-privacy">Both links copy the prompt. {direct?'ChatGPT may send it immediately.':'Paste it in the new chat to start.'}</small>}
   {practice&&usable&&<div className="practice-fill">
-   <button type="button" className="btn full" onClick={sample}><Sparkles size={16}/>Load sample {synthesis?'synthesis':quick?'answer':'report'}</button>
+   <button type="button" className="btn full" onClick={sample}><Sparkles size={16}/>Load sample {synthesis?'synthesis':quick?'finding':'report'}</button>
    {practice.story==='unverified'&&<button className="textbtn" onClick={()=>importAnswer('Unable to verify. No public source could be checked.')}>Try unverified response</button>}
   </div>}
   <div className={'return-area '+(waiting?'waiting':'')}>
-   <label htmlFor="raw"><ClipboardPaste size={18}/>{quick?'Paste the answer here':'Paste the full report here'}</label>
+   <label htmlFor="raw"><ClipboardPaste size={18}/>{quick?'Paste the finding here':'Paste the full report here'}</label>
    <textarea rows={3} id="raw" maxLength={48000} value={answer} onPaste={e=>{
     const v=e.clipboardData.getData('text/plain')
     if(v){e.preventDefault();importAnswer(v)}
    }} onChange={e=>{setAnswer(e.target.value);setError('')}} placeholder={quick?"Include a source link…":"Include the summary, report and source links…"}/>
    <small>Pasting creates an editable draft.</small>
-   {answer.trim()&&!hasWork&&<button className="textbtn" onClick={()=>importAnswer(answer)}>Review answer</button>}
+   {answer.trim()&&!hasWork&&<button className="textbtn" onClick={()=>importAnswer(answer)}>Review finding</button>}
   </div>
   {waiting&&<button className="textbtn switch-assistant" onClick={()=>{setProvider('');setEditingQuestion(!parent)}}>Switch assistant</button>}
   {msg}
@@ -279,7 +280,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
    {parent&&<button className="textbtn" onClick={own}>My own question</button>}
   </div>
  </>:<>
-  <div className="review-top"><h2>{forcedAI||hasWork?'Review':'Write'} your {synthesis?'synthesis':quick?'answer':'finding'}</h2>
+  <div className="review-top"><h2>{forcedAI||hasWork?'Review':'Write'} your {synthesis?'synthesis':'finding'}</h2>
    {hasWork&&<button className="textbtn" onClick={()=>{setEdit(!edit);setMissing(missingFields(draft));setError('')}}>{edit?'Preview':'Edit details'}</button>}
   </div>
   {parent&&<p className="based-on">Replying to <b>{parent.title}</b></p>}
@@ -288,7 +289,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
   {forcedAI&&notDone.size>0&&!edit&&<div className="notice" role="status">{fix}</div>}
   <div className="draft-fields">
    {draftFields.map(([key,label,max,rows,placeholder])=>
-    edit||missing.has(key)||(!draft[key]&&key==='question'&&!quick)?<div className="field" key={key}>
+    edit||missing.has(key)||(!draft[key]&&key==='question')?<div className="field" key={key}>
      <label htmlFor={'draft-'+key}>{label}</label>
      <textarea id={'draft-'+key} value={draft[key]} maxLength={max} rows={rows} onChange={e=>patch({[key]:e.target.value})} placeholder={placeholder}/>
      {key==='title'&&quick&&<small>Optional. If empty, we’ll use the start of the answer.</small>}
@@ -332,13 +333,13 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
    {(draft.modelUsed||draft.effortUsed)&&<button type="button" className="textbtn" onClick={()=>patch({modelUsed:'',effortUsed:''})}>Clear AI details</button>}
   </details>
   <div className="review-sign">
-   {(forcedAI||!!reported(draft))&&<small className="inline"><Sparkles size={15}/>AI-assisted · {draft.kind}</small>}
+   {(forcedAI||!!reported(draft))&&<small className="inline"><Sparkles size={15}/>AI-assisted · {kindLabel(draft.kind)}</small>}
    {member&&<small>Published as Contributor. Keep personal details and medical advice out of your post.</small>}
    {!member&&<small>Sign in to publish. Your draft stays here for review.</small>}
  {!practice&&<PolicyLinks/>}
    {msg}
    <div className="review-actions">
-   {member?<button className="btn primary" onClick={publish} disabled={busy}>{busy?'Publishing…':synthesis?'Publish synthesis':parent?'Publish answer':'Publish finding'}</button>:<a className="btn primary" href={signIn} onClick={()=>remember()} target="_top">Sign in to publish</a>}
+   {member?<button className="btn primary" onClick={publish} disabled={busy}>{busy?'Publishing…':synthesis?'Publish synthesis':'Publish finding'}</button>:<a className="btn primary" href={signIn} onClick={()=>remember()} target="_top">Sign in to publish</a>}
    <button className="textbtn" disabled={busy} onClick={back}>{forcedAI?'Back':'Ask AI'}</button>
    {updated&&<button className="bare discard" aria-label="Discard draft" title="Discard draft" disabled={busy} onClick={clear}><Trash2 size={17}/></button>}
    </div>

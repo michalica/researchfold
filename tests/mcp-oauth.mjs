@@ -72,6 +72,7 @@ async function grant(write,decision='approve'){
  assert.equal(page.status,200)
  assert.equal(page.headers.get('referrer-policy'),'strict-origin')
  const html=await page.text()
+ assert.match(html,/<input type="checkbox" name="write" value="yes" checked>/)
  if(process.argv.includes('--browser')&&decision==='deny'){
   const {checkPost}=await import('./oauth-browser.mjs')
   await checkPost(html,page.headers)

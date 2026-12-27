@@ -3,9 +3,9 @@ import type {Note,Effort} from './model'
 // Estimated scope is independent of the settings a contributor reports using.
 export const plans={
  S:{task:'Check one fact',chatgpt:'GPT-6.2 Sol',gptEffort:'Instant',claude:'Claude Sonnet',claudeEffort:'Low'},
- M:{task:'Compare 2–3 quick answers',chatgpt:'GPT-6.2 Sol',gptEffort:'Medium',claude:'Claude Sonnet',claudeEffort:'Medium'},
+ M:{task:'Compare 2–3 findings from Quick research',chatgpt:'GPT-6.2 Sol',gptEffort:'Medium',claude:'Claude Sonnet',claudeEffort:'Medium'},
  L:{task:'Investigate a question in depth',chatgpt:'GPT-6.3 Astra',gptEffort:'High',claude:'Claude Opus',claudeEffort:'High'},
- XL:{task:'Combine 4+ answers or include a research finding',chatgpt:'GPT-6.3 Astra',gptEffort:'Extra high',claude:'Claude Opus',claudeEffort:'Extra high'}
+ XL:{task:'Combine 4+ findings or include a detailed report',chatgpt:'GPT-6.3 Astra',gptEffort:'Extra high',claude:'Claude Opus',claudeEffort:'Extra high'}
 } as const
 export type Size=keyof typeof plans
 export const sizes=Object.keys(plans) as Size[]

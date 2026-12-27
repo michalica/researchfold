@@ -68,7 +68,7 @@ export function makePractice(story:Story):Practice{
      const allowed=new Set(evidenceFor(parent,state.items).map(n=>n.id))
      if(fields.inputs.some(i=>!allowed.has(i)))throw Error('Use published contributions from this chain.')
    }else if(parent){
-     if(!parent.question)throw Error('Start a follow-up question on this finding first.')
+     if(!parent.question)throw Error('Ask a question about this finding first.')
      if(parent.effort!=='quick'&&fields.kind==='Quick answer')throw Error('This question needs a deep research answer.')
    }
    if(state.items.some(n=>n.mine&&n.status==='published'&&n.parent===id&&n.body===fields.body&&n.created>now-3600000))throw Error('This answer was already posted.')

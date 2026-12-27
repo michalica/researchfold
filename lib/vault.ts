@@ -16,10 +16,10 @@ export function vault(notes:Note[],origin:string,space='ms'){
  const roots=visible.filter(n=>!n.parent||!byID.has(n.parent))
  const stamp=new Date().toISOString().slice(0,10)
  add('Start here',[
- '# Researchfold','Research notes exported on '+stamp+'. This is an offline copy. Editing a note here does not change the website. Open a finding online to contribute a follow-up.',
+ '# Researchfold','Research notes exported on '+stamp+'. This is an offline copy. Editing a note here does not change the website. Open a finding online to add a finding or question.',
  'These are unreviewed research notes, including AI-assisted drafts. Check the original studies. Do not use this collection to make a medical decision.',
  '## Starting points',list(roots),'## Open questions',
- questionQueue(visible).map(n=>'- '+link(n)+' · '+questionSize(n.effort)+' · '+effortLabel(n.effort)+' · Answers '+directAnswers(n,visible).length+(isTask(n)?'':' — '+safe(n.question))).join('\n'),
+ questionQueue(visible).map(n=>'- '+link(n)+' · '+questionSize(n.effort)+' · '+effortLabel(n.effort)+' · Findings '+directAnswers(n,visible).length+(isTask(n)?'':' — '+safe(n.question))).join('\n'),
  '[Visit Researchfold]('+origin+'/?space='+(visible[0]?.space||encodeURIComponent(space))+')'].join('\n\n'))
  for(const n of visible){
   const size=entrySize(n,visible)
@@ -30,9 +30,9 @@ export function vault(notes:Note[],origin:string,space='ms'){
   !isTask(n)&&safe(n.body),!isTask(n)&&n.limitation&&'## Limitations\n\n'+safe(n.limitation),
   n.report&&'## Full research report\n\n'+safe(n.report),
   n.inputs.length?'## Contributions used in this synthesis\n\n'+list(inputs)+(inputs.length<n.inputs.length?'\n\nSome contributions are unavailable.':''):'',
-  n.question&&!isTask(n)&&'## Next question · '+effortLabel(n.effort)+'\n\n'+safe(n.question),
+  n.question&&!isTask(n)&&'## Question · '+effortLabel(n.effort)+'\n\n'+safe(n.question),
   n.sources.length?'## Sources':'',n.sources.map((s,i)=>(i+1)+'. ['+safe(s.label)+'](<'+s.url.replace(/[<>\\\n]/g,encodeURIComponent)+'>)').join('\n'),
-  children.has(n.id)?'## Follow-ups\n\n'+list(children.get(n.id)!):'',
+  children.has(n.id)?'## Related posts\n\n'+list(children.get(n.id)!):'',
   '[Read or continue this finding online]('+origin+'/?finding='+n.id+')'].filter(Boolean).join('\n\n'))
  }
  return zipSync(files,{level:1})

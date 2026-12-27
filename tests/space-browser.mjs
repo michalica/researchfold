@@ -14,6 +14,8 @@ writeFileSync(root+'/style.css',css)
 await build({
  stdin:{contents:`
  import {createRoot} from 'react-dom/client'
+ import {Depth} from './app/questions'
+ import {LoadingIndicator} from './app/loading-indicator'
  import Canvas from './app/scenarios/preview/canvas'
  const $=s=>document.querySelector(s)
  const check=(v,why)=>{if(!v)throw Error(why)}
@@ -53,6 +55,17 @@ await build({
   $('.brand').click()
   await tick()
   check($('.space-picker select').value==='','home reset')
+  const panel=document.createElement('div')
+  panel.style.width='min(310px,100%)'
+  document.body.append(panel)
+  createRoot(panel).render(<><Depth value="quick" onChange={()=>{}}/><LoadingIndicator label="Loading notebook…"/></>)
+  await tick()
+  const depth=panel.querySelector('.depth')
+  check(depth.textContent.includes('Quick research')&&depth.textContent.includes('Deep research'),'research labels')
+  check(depth.scrollWidth<=depth.clientWidth+1,'depth overflow')
+  const icon=panel.querySelector('[role=status] .research-spinner')
+  check(icon.getBoundingClientRect().width>0&&icon.getAttribute('aria-hidden')==='true','loading indicator')
+  check(getComputedStyle(icon).animationName===(matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'research-orbit'),'spinner motion')
   document.body.dataset.result='pass'
  }
  run().catch(error=>document.body.dataset.result=error.message)

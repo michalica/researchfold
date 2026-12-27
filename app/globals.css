@@ -747,3 +747,13 @@ dialog.review{width:608px}
  .research-ribbon button{display:none}
  .space-picker select,.feed .entry,.btn{transition:none}
 }
+
+.research-loading{display:grid;justify-items:center;place-content:center;gap:12px;min-height:clamp(10rem,28vh,18rem);color:var(--sub);font-size:.95rem}
+.research-spinner{display:block;color:var(--green)}
+.btn .research-spinner{width:1.2em;height:1.2em;color:inherit}
+@media(prefers-reduced-motion:no-preference){
+ .research-spinner{animation:research-orbit 1.15s linear infinite}
+ .research-loading{animation:research-appear .2s ease-out .12s backwards}
+}
+@keyframes research-orbit{to{transform:rotate(1turn)}}
+@keyframes research-appear{from{opacity:0}}
