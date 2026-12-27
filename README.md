@@ -62,7 +62,7 @@ This branch builds a dedicated Worker called researchfold-staging. Keep producti
 
 Use Node 24. Run npm ci, npm test and npm run stage:check to build and dry-run the upload. Local development uses npm run setup:local and npm run dev.
 
-The staging workflow verifies pushes to codex/cloudflare-staging. The staging Worker and D1 database were provisioned in the [initial run](https://github.com/michalica/researchfold/actions/runs/52162339245). See [Terraform state recovery](infra/staging/README.md) before database maintenance. To opt in to subsequent remote deployments, protect the staging environment with required reviewers, configure RESEARCHFOLD_D1_ID and CLOUDFLARE_ACCOUNT_ID as environment variables and CLOUDFLARE_API_TOKEN as an environment secret with Workers and D1 edit access. The repository variable ENABLE_CF_STAGING must equal true. The job checks the D1 name and ID, applies migrations and deploys. It never imports notebook data or changes DNS.
+The staging workflow verifies pushes to codex/cloudflare-staging. The staging Worker and D1 database were provisioned in the [initial run](https://github.com/michalica/researchfold/actions/runs/52162339245). See [Terraform state recovery](infra/staging/README.md) before database maintenance. To opt in to subsequent remote deployments, protect the staging environment with required reviewers, set CLOUDFLARE_API_TOKEN as an Actions secret with Workers and D1 edit access. The repository variable ENABLE_CF_STAGING must equal true. The job checks the D1 name and ID, applies migrations and deploys. It never imports notebook data or changes DNS.
 
 For the v16 rehearsal, place the reviewed published-only array in .sites-runtime/transfer/findings.json with reserved legacy:pending-N author IDs for external contributors. Run node scripts/stage-data.mjs. It checks all fields against a fresh SQLite database and writes private staging.sql in that directory. Import only into an empty migrated staging database before the first page read seeds the notebook. Reconcile ownership separately. Never use this anonymized export as a production backup.
 
@@ -128,15 +128,17 @@ node --import ./scripts/sites-env.mjs node_modules/wrangler/bin/wrangler.js d1 e
 
 ## Website sign-in
 
-The Worker uses D1 sessions for the website. Store hosted values in Worker settings and secrets. For local work, use ignored .dev.vars with a test origin.
+The Worker uses D1 sessions for the website. Staging deployments discover the existing database from the protected Worker, verify its name and initialize LOGIN_PEPPER only if absent. Store hosted values in Worker settings and secrets. For local work, use ignored .dev.vars with a test origin.
 
 - GOOGLE_CLIENT_ID is the public client ID for a Google OAuth web application.
-  Register the exact JavaScript origin for each intended host in Google Cloud.
+  Use a separate staging Google Cloud project. Add https://staging.researchfold.com
+  as a JavaScript origin, then store the client ID on the staging Worker.
+  The popup uses a client callback and needs no redirect URI.
   No Google client secret is needed.
 - LOGIN_ORIGIN is the exact canonical HTTPS origin without a trailing slash.
-- LOGIN_FROM is a verified Resend sender address. Disable click tracking and
-  URL rewriting for this sender so fragments reach the browser unchanged.
-- RESEND_API_KEY is a sending-only secret for the verified domain.
+- LOGIN_FROM is login@send.researchfold.com on staging. Onboard send.researchfold.com
+  in Cloudflare Email Sending without modifying the root MX records. The EMAIL
+  Worker binding is restricted to that sender. Verify each test recipient on Free.
 - LOGIN_PEPPER is a stable random secret of at least 32 characters. Generate
   from 32 random bytes, encode as hex and keep in secret storage. Back it up
   separately from D1. Changing it changes email account identifiers and would

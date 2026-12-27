@@ -5,7 +5,7 @@ type Settings={
  LOGIN_ORIGIN?:string
  LOGIN_PEPPER?:string
  LOGIN_FROM?:string
- RESEND_API_KEY?:string
+ EMAIL?:{send(message:{from:string,to:string,subject:string,text:string}):Promise<unknown>}
  GOOGLE_CLIENT_ID?:string
 }
 const minute=60000
@@ -37,7 +37,7 @@ export function emailEnabled(config:Settings){
  try{
   const origin=new URL(config.LOGIN_ORIGIN||'')
   return origin.protocol==='https:'&&origin.origin===config.LOGIN_ORIGIN&&
-   !!config.RESEND_API_KEY&&!!config.LOGIN_FROM&&(config.LOGIN_PEPPER?.length??0)>=32
+   typeof config.EMAIL?.send==='function'&&!!config.LOGIN_FROM&&(config.LOGIN_PEPPER?.length??0)>=32
  }catch{return false}
 }
 export async function sessionIdentity(db:D1Database,headers:Headers){
@@ -73,14 +73,11 @@ async function requestLink(db:D1Database,config:Settings,value:unknown,headers:H
  ])
  if(!result[4].meta.changes)return reply(429,'Please wait before requesting another link.')
  try{
-  const response=await fetch('https://api.resend.com/emails',{
-   method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
-   headers:{Authorization:'Bearer '+config.RESEND_API_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify({from:config.LOGIN_FROM,to:[email],subject:'Sign in to Researchfold',
-    text:'Open this link in the browser where you requested it. It expires in 15 minutes and works once.\n\n'+
-     config.LOGIN_ORIGIN+'/api/email/confirm#'+token+'\n\nIf you did not request this, ignore this message.'})
+  await config.EMAIL!.send({
+   from:config.LOGIN_FROM!,to:email,subject:'Sign in to Researchfold',
+   text:'Open this link in the browser where you requested it. It expires in 15 minutes and works once.\n\n'+
+    config.LOGIN_ORIGIN+'/api/email/confirm#'+token+'\n\nIf you did not request this, ignore this message.'
   })
-  if(!response.ok)throw Error('Delivery failed')
  }catch{
   await db.prepare('DELETE FROM login_links WHERE digest=?').bind(digest).run()
   return reply(503,'Email delivery is unavailable. Try again later.')

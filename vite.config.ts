@@ -2,7 +2,7 @@ import vinext from 'vinext'
 import {defineConfig} from 'vite'
 import {configureToolEnvironment} from './scripts/tool-environment.mjs'
 
-// This branch is a separate, unrouted Cloudflare Worker. Do not load Sites'
+// This branch is a private staging Worker. Do not load Sites'
 // mock identities or its application connector preview plugin here.
 export default defineConfig(async () => {
   configureToolEnvironment(process.cwd())
@@ -20,6 +20,12 @@ export default defineConfig(async () => {
           compatibility_date:'2026-05-15',
           compatibility_flags:['nodejs_compat'],
           workers_dev:false,
+          keep_vars:true,
+          vars:{
+            LOGIN_ORIGIN:'https://staging.researchfold.com',
+            LOGIN_FROM:'login@send.researchfold.com'
+          },
+          send_email:[{name:'EMAIL',allowed_sender_addresses:['login@send.researchfold.com']}],
           preview_urls:false,
           d1_databases:[{
             binding:'DB',database_name:'researchfold-staging',

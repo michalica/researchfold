@@ -514,11 +514,15 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  assert.equal(mailbox('user+group@Example.ORG'),'user+group@example.org')
  assert.equal(mailbox('a@mailinator.com.example.org'),'a@mailinator.com.example.org')
  const origin='https://research.example.org'
- const config={LOGIN_ORIGIN:origin,LOGIN_PEPPER:'z'.repeat(48),LOGIN_FROM:'Researchfold <test@example.org>',RESEND_API_KEY:'synthetic'}
+ const config={LOGIN_ORIGIN:origin,LOGIN_PEPPER:'z'.repeat(48),LOGIN_FROM:'test@example.org',EMAIL:{async send(message){
+  sent.push(message)
+  if(fail)throw Error('delivery unavailable')
+ }}}
  assert(!emailEnabled({}))
  assert(emailEnabled(config))
+ assert(!emailEnabled({...config,EMAIL:undefined}))
+ assert(!emailEnabled({...config,LOGIN_PEPPER:''}))
  let sent=[],fail=false
- const original=globalThis.fetch
  const post=(body,cookie='',site=origin,platform=false)=>webLogin(new Request(origin+'/api/email',{
   method:'POST',headers:{origin:site,'content-type':'application/json','x-relay-client':'notebook',cookie},body:JSON.stringify(body)
  }),db,config,platform)
@@ -526,12 +530,7 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  const cookies=r=>r.headers.getSetCookie()[0].split(';')[0]
  const read=cookie=>sessionIdentity(db,new Headers({cookie}))
  const latest=()=>({action:'confirm',token:sent.at(-1).text.split('#')[1].slice(0,64)})
- try{
-  globalThis.fetch=async (url,options)=>{
-   assert.equal(url,'https://api.resend.com/emails')
-   sent.push(JSON.parse(options.body))
-   return new Response('{}',{status:fail?503:200})
-  }
+ {
   assert.equal((await post({action:'request',email:'a@example.org'},'','https://other.example')).status,403)
   assert.equal((await post({action:'request',email:'a@example.org'},'',origin,true)).status,409)
   assert.equal((await ask('a@sub.mailinator.com')).status,400)
@@ -540,6 +539,9 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
   assert.equal(requested.status,200)
   assert.equal((await ask('PERSON@example.org')).status,429)
   assert.equal(sent.length,1)
+  assert.equal(sent[0].to,'person@example.org')
+  assert.equal(sent[0].from,config.LOGIN_FROM)
+  assert(sent[0].text.includes(origin+'/api/email/confirm#'))
   const binding=cookies(requested),confirm=latest()
   assert.match(confirm.token,/^[0-9a-f]{64}$/)
   assert.equal((await post(confirm,'__Host-rf-browser='+'a'.repeat(64))).status,401)
@@ -561,8 +563,8 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
   fail=true
   assert.equal((await ask('failure@example.org')).status,503)
   assert.equal(base.prepare('SELECT count(*) n FROM login_links').get().n,0)
- }finally{globalThis.fetch=original}
- console.log('PASS | Disposable domain policy, email origin, cooldown, binding, single use, logout, expiry and delivery errors.')
+ }
+ console.log('PASS | Cloudflare Email, disposable domain policy, email origin, cooldown, binding, single use, logout, expiry and delivery errors.')
 }
 
 {
