@@ -124,7 +124,7 @@ export function prioritize(answers:Note[],covered:Set<string>):NextWork{
  }
  const fresh=unique.filter(x=>!x.covered)
  if(unique.length<2||!fresh.length)return {answers:count,work:base?'answered':'check',synthesisPriority:'none',
-   synthesisReason:base?'The new answers look similar to work already covered.':'These answers look similar. An independent check may help more.'}
+   synthesisReason:base?'The new answers look similar to work already covered.':'These findings look similar. Look for evidence from a different source.'}
  const independent=(x:Summary)=>x.independent&&unique.some(y=>y!==x&&reportedIndependent(x,y))
  const previousLinks=new Set(unique.filter(x=>x.covered).flatMap(x=>[...x.links]))
  const newSource=base?fresh.some(x=>[...x.links].some(l=>!previousLinks.has(l)))

@@ -30,8 +30,8 @@ export function recommend(entries:Entry[],allowed?:Set<string>):Recommendation[]
   if(count&&findings.every(n=>covered.has(n.id)))continue
   const item:Recommendation={id,space,question,findings:count,
    action:count===0?'research':count===1?'verify':'synthesize',
-   reason:count===0?'No findings yet.':count===1?'One finding needs an independent check.':
-    findings.some(n=>covered.has(n.id))?'New findings since synthesis.':count+' findings to compare.'}
+   reason:count===0?'No findings yet. Research this question.':count===1?'One finding so far. Add another finding.':
+    findings.some(n=>covered.has(n.id))?'New findings since the last synthesis. Create a new synthesis.':count+' findings so far. Synthesize them.'}
   if(count>=2){
    // Include uncovered evidence first, even on chains over the 12-input limit.
    item.suggestedInputs=findings.sort((a,b)=>Number(covered.has(a.id))-Number(covered.has(b.id))||newest(a,b)).slice(0,12).map(n=>n.id)

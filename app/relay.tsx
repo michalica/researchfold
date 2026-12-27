@@ -305,7 +305,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
     e.preventDefault()
     nav('/?finding='+r.id)
    }}>
-    <span><b className={r.action}>{{research:'Research',verify:'Verify',synthesize:'Synthesize'}[r.action]}</b>
+    <span><b className={r.action}>{{research:'Research',verify:'Add a finding',synthesize:'Synthesize'}[r.action]}</b>
      {!space&&<small>{rooms.get(r.space)?.title}</small>}</span>
     <strong>{r.question}</strong>
     <small>{r.reason}</small>
@@ -329,7 +329,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  <div className="question-actions"><div className="task-filters" role="group" aria-label="Research depth">
  {([['all','All'],['quick','Quick research'],['deep','Deep research']] as const).map(([v,label])=><button key={v} aria-pressed={effort===v} onClick={()=>set('effort',v==='all'?'':v)}>{label}</button>)}
  </div>{!archived&&<button className="textbtn" onClick={()=>a.ask(null)}><Plus size={16}/>Ask a question</button>}</div>
- <p className="questions-intro">Questions stay open for more findings. Compare the evidence or add an independent check.</p></>}
+ <p className="questions-intro">You can add a finding even if someone has already answered the question.</p></>}
  {view==='moderation'&&error&&<div className="error">{error}</div>}
  {rows.slice(0,limit).map(n=><div key={n.id}>{view==='moderation'&&data.admin&&<div className="notice">{data.flags.filter(f=>f.entry===n.id).map(f=>f.reason).join(' · ')} <button className="textbtn" disabled={postBusy} onClick={()=>moderate('dismiss',n.id)}>Dismiss reports</button></div>}<Entry n={n} all={data.items} a={a} mode={view} spaceLink={!space&&rooms.has(n.space)&&<button className="entry-space" onClick={()=>nav(linkFor(n.space))}><FlaskConical size={14}/>{rooms.get(n.space)?.title}</button>}/></div>)}
  {emptySpace&&<div className="empty">
