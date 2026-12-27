@@ -223,7 +223,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  }
  async function moderate(action:string,id:string){
   setPostBusy(true)
-  try{await request({id,action});setModal('');flash(action==='archive-space'?'Space archived':action==='dismiss'?'Reports dismissed':'Post removed')}
+  try{await request({id,action});setModal('');flash(action==='dismiss'?'Reports dismissed':'Post removed')}
   catch(e){setError((e as Error).message)}finally{setPostBusy(false)}
  }
  const flags=new Set(data.flags.map(f=>f.entry))
@@ -274,7 +274,6 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  <p>{space==='ms'?'Explore multiple sclerosis research and build on what others find.':room?.description||'Help answer a question or start your own.'}</p>
  <div className="hero-tools"><form className="search" role="search" onSubmit={e=>{e.preventDefault();document.getElementById('browse')?.scrollIntoView()}}><Search size={21}/><input ref={search} value={q} aria-label="Search findings" placeholder="Search research" onChange={e=>set('q',e.target.value,true)}/>{q?<button type="button" className="bare" aria-label="Clear search" onClick={()=>set('q','',true)}><X size={17}/></button>:<kbd>/</kbd>}</form>
  {!incomplete&&!emptySpace&&!archived&&<button className="btn primary start" onClick={()=>firstOpen?a.write(firstOpen):a.ask(null)}><Plus size={18}/>Contribute</button>}</div>
- {!incomplete&&room?.canArchive&&data.member&&<button className="textbtn space-share" onClick={()=>act('archive-space')}>Archive space</button>}
  {space!=='ms'&&<button className="textbtn space-share"  onClick={shareSpace}><Link2 size={16}/>Copy space link</button>}
  </div></section>}
  <main className="wrap">
@@ -316,13 +315,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  <QuestionForm key={data.scope+space+':'+write} parent={parent} member={data.member} subject={subject} space={space} signIn={logIn} close={()=>nav(hydrate(backParams),false,true)} submit={publish}/>:
  <Guide scope={data.scope} key={[data.scope,space,write,mode,draftId].join(':')} parent={parent} own={()=>a.write(null)} subject={subject} space={space} manual={write.startsWith('m-')} notes={data.items} member={data.member} signIn={logIn} post={publish} onClose={()=>nav(hydrate(backParams),false,true)} synthesis={mode==='synthesis'} draftId={draftId}/>)}
  {shared&&<Modal slim onClose={()=>setShared('')} label="Copy link"><h2>Share this link</h2><input aria-label="Share link" autoFocus readOnly value={shared} onFocus={e=>e.target.select()}/></Modal>}
- {data.member&&modal==='archive-space'&&room?.canArchive&&<Modal slim onClose={()=>setModal('')} label="Archive space">
- <h2>Archive {subject}?</h2>
- <p>This clears the space name and description and stops new contributions. Published posts stay readable. This cannot be undone.</p>
- {error&&<p role="alert">{error}</p>}
- <div className="actions"><button disabled={postBusy} className="btn primary" onClick={()=>moderate('archive-space',space)}>Archive space</button><button className="btn" onClick={()=>setModal('')}>Cancel</button></div>
- </Modal>}
- {data.member&&modal&&modal!=='archive-space'&&finding&&<Modal slim onClose={()=>setModal('')} label="Manage post">
+ {data.member&&modal&&finding&&<Modal slim onClose={()=>setModal('')} label="Manage post">
  <h2>{modal==='withdraw'?'Withdraw your post?':'Remove this finding?'}</h2>
  <p>The text and sources will be removed. Other people’s follow-ups will remain available. This cannot be undone.</p>
  {error&&<p role="alert">{error}</p>}
