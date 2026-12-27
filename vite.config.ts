@@ -22,6 +22,7 @@ export default defineConfig(async () => {
           workers_dev:false,
           keep_vars:true,
           vars:{
+            GOOGLE_CLIENT_ID:'747567815415-i2g6q11dg075cujb6b26tpbr4078a28s.apps.googleusercontent.com',
             LOGIN_ORIGIN:'https://staging.researchfold.com',
             LOGIN_FROM:'login@send.researchfold.com'
           },

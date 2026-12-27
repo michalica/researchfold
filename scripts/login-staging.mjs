@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {appendFileSync} from 'node:fs'
+import {appendFileSync,readFileSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
 
 const token=process.env.CLOUDFLARE_API_TOKEN
@@ -41,5 +41,9 @@ if(process.argv[2]==='prepare'){
  assert.equal(process.argv[2],'verify')
  for(const key of ['LOGIN_PEPPER','LOGIN_ORIGIN','LOGIN_FROM','EMAIL'])assert(has(key),'Missing '+key)
  console.log('Email bindings confirmed')
- console.log('Google client configured',has('GOOGLE_CLIENT_ID'))
+ const expected=JSON.parse(readFileSync('dist/server/wrangler.json','utf8')).vars.GOOGLE_CLIENT_ID
+ assert(/^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(expected))
+ assert(settings.some(b=>b.name==='GOOGLE_CLIENT_ID'&&b.type==='plain_text'&&b.text===expected),
+  'Deployed Google client ID differs from the staging build')
+ console.log('Google client ID verified against staging build')
 }
