@@ -2,6 +2,12 @@
 
 A collaborative public notebook. The initial collection covers multiple sclerosis. Each space groups questions, findings and their follow-ups. Signed-in contributors can use a prepared research prompt, paste a response, check the references, and share their own contribution. An opening question can stand on its own.
 
+## Finding research
+
+The homepage shows published work from every active space. Select a space in the header to narrow the feed or graph. The Researchfold logo returns to All spaces. A new question or finding needs a specific destination. Replies stay with their parent. The multiple sclerosis space is available at `/?space=ms`.
+
+The animated header has a pause control and respects reduced motion. On CI, `node tests/space-browser.mjs` uses headless Chrome with synthetic data to exercise the shared header and feed.
+
 ## How it works
 
 - React, TypeScript and Vinext serve the initial page in `app/page.tsx`. Interactive navigation, search, sharing, and saved posts live in `app/relay.tsx`.
