@@ -1,0 +1,19 @@
+name: Researchfold web routing
+on:
+  push:
+    branches: [codex/cloudflare-staging]
+    paths: [.github/workflows/www.yml, scripts/www.mjs]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  routing:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/codex/cloudflare-staging'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/www.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
