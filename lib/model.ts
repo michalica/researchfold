@@ -1,3 +1,4 @@
+import type {Space} from './spaces'
 import {prioritize} from './synthesis'
 import {parseEffort,parseModel} from './workload'
 export const topics=['MRI & imaging','Hand function','Myelin repair','Biomarkers','Progression','Treatment','Evidence','Mechanisms','Methods','Prevention','Other'] as const
@@ -31,10 +32,10 @@ export function questionQueue(items:Note[],effort='all',context=items){
  const counts=new Map<string,number>()
  for(const x of context)if(x.parent&&x.status==='published'&&isAnswer(x))counts.set(x.parent,(counts.get(x.parent)||0)+1)
  return items.filter(n=>n.status==='published'&&n.question&&(effort==='all'||n.effort===effort))
-  .sort((a,b)=>(counts.get(a.id)||0)-(counts.get(b.id)||0))
+  .sort((a,b)=>(a.card?.answers??counts.get(a.id)??0)-(b.card?.answers??counts.get(b.id)??0))
 }
-export type Note={modelUsed?:string,effortUsed?:string,viaMcp:boolean,effort:Effort,report:string,inputs:string[],space:string,basis:string,assisted:boolean,id:string,parent:string|null,title:string,topic:string,kind:string,alias:string,created:number,body:string,limitation:string,question:string,sources:Source[],original:boolean,mine:boolean,status:string}
-export type Snapshot={items:Note[], member:boolean,admin:boolean,flags:{entry:string,reason:string}[]}
+export type Note={hasReport?:boolean,card?:{chain:number,answers:number,links:number,inputs:number,quick:number},modelUsed?:string,effortUsed?:string,viaMcp:boolean,effort:Effort,report:string,inputs:string[],space:string,basis:string,assisted:boolean,id:string,parent:string|null,title:string,topic:string,kind:string,alias:string,created:number,body:string,limitation:string,question:string,sources:Source[],original:boolean,mine:boolean,status:string}
+export type Snapshot={spaces?:Space[],webSession?:boolean,readKey?:string,scope?:string,feed?:string[],cursor?:string,items:Note[], member:boolean,admin:boolean,flags:{entry:string,reason:string}[]}
 export type Draft={modelUsed?:string,effortUsed?:string,effort?:Effort,report?:string,inputs?:string[],basis:string,assisted:boolean,title:string,topic:string,kind:string,body:string,limitation:string,question:string,sources:string[]}
 export const neat=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
 export function makeSource(raw:string):Source {
@@ -80,6 +81,31 @@ export function rootOf(note:Note,byId:Map<string,Note>){
  while(note.parent && byId.has(note.parent)&& !seen.has(note.id)) {seen.add(note.id);note=byId.get(note.parent)!}
  return note
 }
+// Index one immutable snapshot at a time. Resolve ancestry once per path.
+export function chainIndex(notes:Note[]) {
+ const byId=new Map(notes.map(n=>[n.id,n]))
+ const roots=new Map<string,string>()
+ const groups=new Map<string,Note[]>()
+ for(const note of notes){
+  let current=note
+  const path=new Set<string>()
+  while(!roots.has(current.id)&&current.parent&&byId.has(current.parent)&&!path.has(current.id)){
+   path.add(current.id)
+   current=byId.get(current.parent)!
+  }
+  const id=roots.get(current.id)??current.id
+  roots.set(current.id,id)
+  for(const key of path)roots.set(key,id)
+  if(!groups.has(id))groups.set(id,[])
+  groups.get(id)!.push(note)
+ }
+ const lookup=new Map<string,Note[]>()
+ for(const group of groups.values()){
+  group.sort((a,b)=>a.created-b.created)
+  for(const n of group)lookup.set(n.id,group)
+ }
+ return lookup
+}
 export function chainFor(note:Note,notes:Note[]){
  const map=new Map(notes.map(n=>[n.id,n]))
  const root=rootOf(note,map)
@@ -87,11 +113,12 @@ export function chainFor(note:Note,notes:Note[]){
 }
 
 export const topicList=(space:string)=>space==='ms'?topics.slice(0,6).concat(['Other']):['Evidence','Methods','Mechanisms','Prevention','Treatment','Other']
-export const spaceLabel=(id:string,notes:Note[])=>id==='ms'?'Multiple sclerosis':notes.find(x=>x.id===id&&x.status==='published')?.topic||'Archived space'
-export function collections(items:Note[]){
- return ['ms',...Array.from(new Set(items.filter(n=>n.status==='published'&&n.space!=='ms').map(n=>n.space)))].map(id=>{
- const notes=items.filter(n=>n.space===id&&n.status==='published')
- const title=spaceLabel(id,items)
- return {id,title,notes,question:id==='ms'?'Explore imaging, hand function, tissue repair and progression.':notes.find(n=>n.id===id)?.question||'The initial question has been withdrawn.'}
- })
+export function collections(items:Note[],spaces:Space[]){
+ const groups=new Map(spaces.map(space=>[space.id,{...space,notes:[] as Note[]}]))
+ for(const note of items){
+  if(note.status!=='published')continue
+  if(!groups.has(note.space))groups.set(note.space,{id:note.space,title:'Archived space',description:'Read-only contributions',notes:[]})
+  groups.get(note.space)!.notes.push(note)
+ }
+ return Array.from(groups.values())
 }

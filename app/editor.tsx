@@ -56,7 +56,7 @@ function PromptPreview({prompt,selectInitially=false}:{prompt:string,selectIniti
 }
 type Mode='ask'|'review'
 type Props={
- parent:Note|null,notes:Note[],manual:boolean,member:boolean,space:string,subject:string,synthesis:boolean,draftId:string,
+ parent:Note|null,notes:Note[],manual:boolean,member:boolean,space:string,subject:string,synthesis:boolean,draftId:string,scope?:string,
  onClose:()=>void,own:()=>void,post:(p:unknown)=>Promise<{id:string}>,signIn:string
 }
 function missingFields(d:Draft){
@@ -71,7 +71,7 @@ function missingFields(d:Draft){
  if(d.kind==='Replicates'&&!['Independent dataset','Same dataset'].includes(d.basis))fields.add('category')
  return fields
 }
-export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,subject,synthesis,draftId}:Props){
+export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,subject,synthesis,draftId,scope}:Props){
  const store=useDraftStore(),practice=usePractice()
  const quick=!!parent&&parent.effort==='quick'&&!synthesis
  const eligible=parent&&synthesis?evidenceFor(parent,notes):[]
@@ -79,7 +79,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  const [selected,setSelected]=useState<string[]>(()=>suggestion?.suggestedInputs??defaultSelection(parent,eligible))
  const recommended=suggestion?.suggestedInputs
  const showReason=suggestion?.synthesisReason&&(!recommended||recommended.length===selected.length&&recommended.every(id=>selected.includes(id)))
- const key='relay:work4:'+space+':'+(parent?.id||'new')+(synthesis?':synthesis':'')+(draftId?':'+draftId:'')
+ const key=(practice?'relay:work4:':'relay:work5:'+scope+':')+space+':'+(parent?.id||'new')+(synthesis?':synthesis':'')+(draftId?':'+draftId:'')
  const available=topicList(space)
  const adapt=(d:Draft)=>adaptDraft(d,space,quick,synthesis)
  const base=()=>adapt(blank(parent))
@@ -113,7 +113,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
    // Always check ownership and expiry before restoring edits to a private agent draft.
    let original:{entry:string,mode:string,reply:string,inputs:string[],error?:string}|undefined
    if(draftId&&!practice){
-    const res=await fetch('/api/relay?draft='+encodeURIComponent(draftId),{cache:'no-store'})
+    const res=await fetch('/api/relay?draft='+encodeURIComponent(draftId),{cache:'no-store',headers:{'x-relay-scope':scope||''}})
     const data=await res.json() as NonNullable<typeof original>
     if(!active)return
     if(!res.ok||data.entry!==parent?.id||data.mode!==(synthesis?'synthesis':'answer'))throw new Error(data.error||'Open the original draft link.')

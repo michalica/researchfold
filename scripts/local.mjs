@@ -11,6 +11,8 @@ const d1=(...args)=>run('--import','./scripts/sites-env.mjs','node_modules/wrang
 mkdirSync('.sites-runtime',{recursive:true})
 if(process.argv[2]==='test'){
  run('node_modules/typescript/bin/tsc','--noEmit')
+ run('tests/recovery.mjs')
+ run('tests/standalone.mjs')
  for(const name of ['notebook','scenarios']){
   const output='.sites-runtime/'+name+'.mjs'
   const {build}=await import('esbuild')

@@ -1,0 +1,1 @@
+CREATE INDEX `entries_feed` ON `findings` (`space`,`status`,`created`,`id`);

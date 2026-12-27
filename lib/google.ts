@@ -1,3 +1,4 @@
+import {mailbox} from "./mail-policy"
 // Google Identity Services sends a short-lived ID token. Only accept keys from
 // Google's fixed HTTPS endpoint. No user-provided URL or key is trusted.
 type SigningKey = JsonWebKey & {kid:string,alg:string}
@@ -32,7 +33,7 @@ export async function googleIdentity(token:string,client:string){
   const key=await crypto.subtle.importKey('jwk',jwk,alg,false,['verify'])
   if(!await crypto.subtle.verify(alg,key,bytes(p[2]),new TextEncoder().encode(p[0]+'.'+p[1])))return null
   const v=decode(p[1]), now=Math.floor(Date.now()/1000)
-  if(!['https://accounts.google.com','accounts.google.com'].includes(v.iss)||v.aud!==client||
+  if(v.email_verified!==true||!mailbox(v.email)||!['https://accounts.google.com','accounts.google.com'].includes(v.iss)||v.aud!==client||
      (v.azp!==undefined&&v.azp!==client)||!Number.isSafeInteger(v.exp)||v.exp<=now||
      !Number.isSafeInteger(v.iat)||v.iat>now+60||v.exp<=v.iat||
      (v.nbf!==undefined&&(!Number.isSafeInteger(v.nbf)||v.nbf>now))||

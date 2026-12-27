@@ -37,5 +37,5 @@ export function GoogleButton({client,onLogin}:{client:string,onLogin:(token:stri
   else{script.addEventListener('load',mount);script.addEventListener('error',fail)}
   return ()=>{active=false;script?.removeEventListener('load',mount);script?.removeEventListener('error',fail)}
  },[client])
- return <><div className="google-login" ref={ref}/>{error&&<small role="alert">Google sign-in is unavailable. Try again or continue with ChatGPT.</small>}</>
+ return <><div className="google-login" ref={ref}/>{error&&<small role="alert">Google sign-in is unavailable. Please try again.</small>}</>
 }

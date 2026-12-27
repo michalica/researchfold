@@ -4,7 +4,7 @@ import type ForceGraph from 'react-force-graph-2d'
 import type {NodeObject,ForceGraphMethods} from 'react-force-graph-2d'
 import {Plus,Minus,Maximize,Search,ArrowUpRight,Network as GraphIcon,ChevronRight,X} from 'lucide-react'
 import {BranchTree} from './branch-tree'
-import {ancestry,network,neighborhood,colors,type Point,type Edge,type Network,type SourceMode} from '@/lib/graph'
+import {treeRoots,ancestry,network,neighborhood,colors,type Point,type Edge,type Network,type SourceMode} from '@/lib/graph'
 import {neat,type Note} from '@/lib/model'
 import './graph.css'
 
@@ -146,15 +146,16 @@ function MapCanvas({graph,chosen,pick,path,center,initial}:{initial?:string,path
  </div>
 }
 function Key({kind}:{kind:Point['kind']}){return <i className="map-key" style={{background:colors[kind]}}/>}
-type Props={tree:boolean,layout:(tree:boolean,id:string)=>void,items:Note[],space:string,focus:string,open:(n:Note)=>void,scope:(id:string)=>void}
-export function ResearchMap({items,space,focus,open,scope,tree,layout}:Props){
+type Props={subject:string,tree:boolean,layout:(tree:boolean,id:string)=>void,items:Note[],space:string,focus:string,open:(n:Note)=>void,scope:(id:string)=>void}
+export function ResearchMap({items,space,subject,focus,open,scope,tree,layout}:Props){
  const [tracing,trace]=useState(false),[center,recenter]=useState(0)
  const [mode,setMode]=useState<SourceMode>('all'),[depth,setDepth]=useState(2)
  const [query,search]=useState(''),[selection,select]=useState(focus),[list,showList]=useState(false)
  const full=useMemo(()=>network(items,space),[items,space])
  const all=useMemo(()=>new Map(full.nodes.map(n=>[n.id,n])),[full])
- const roots=full.nodes.filter(n=>n.note&&(!n.note.parent||!all.has(n.note.parent)))
+ const roots=useMemo(()=>treeRoots(full.nodes),[full])
  const anchor=all.get(focus)?.note?all.get(focus):undefined
+ const globalTree=tree&&!anchor
  const filtered=useMemo(()=>neighborhood(full,tree?'none':mode,tree?'':anchor?.id||'',depth),[full,mode,anchor,depth,tree])
  const panel=useRef<HTMLElement>(null)
  const chosen=filtered.nodes.find(n=>n.id===selection)||anchor||filtered.nodes.filter(n=>n.note).sort((a,b)=>b.degree-a.degree)[0]
@@ -162,7 +163,7 @@ export function ResearchMap({items,space,focus,open,scope,tree,layout}:Props){
  const first=path[0]
  const origin=first&&!first.note?.parent?first:undefined
  const graph=useMemo(()=>{
-  if(tree&&first){
+  if(tree&&!globalTree&&first){
    const ids=new Set([first.id])
    const children=new Map<string,string[]>()
    for(const n of filtered.nodes)if(n.note?.parent){
@@ -176,7 +177,7 @@ export function ResearchMap({items,space,focus,open,scope,tree,layout}:Props){
   if(!tracing||!anchor)return filtered
   const ids=new Set([...filtered.nodes,...path].map(n=>n.id))
   return {nodes:full.nodes.filter(n=>ids.has(n.id)),links:full.links.filter(e=>ids.has(e.from)&&ids.has(e.to))}
- },[tree,first,filtered,tracing,anchor,path,full])
+ },[tree,globalTree,first,filtered,tracing,anchor,path,full])
  const nodes=new Map(graph.nodes.map(n=>[n.id,n]))
  const highlighted=new Set(tree||tracing?path.map(n=>n.id):[])
  if(!chosen)return <div className="empty"><h1>Research graph</h1><p>This space has no published entries yet.</p></div>
@@ -194,10 +195,10 @@ export function ResearchMap({items,space,focus,open,scope,tree,layout}:Props){
  }
  const row=(n:Point,label:string)=><button key={label+n.id} className="map-row" onClick={()=>pick(n.id)}><Key kind={n.kind}/><span><small>{label}</small>{n.title}</span><ChevronRight size={16}/></button>
  return <section className="research-map">
- <div className="map-heading"><div><h1>Research graph</h1><p>{graph.nodes.length-sources.length} {graph.nodes.length-sources.length===1?'entry':'entries'} {!tree&&<>· {sources.length} {sources.length===1?'source':'sources'} </>}· {graph.links.length} {graph.links.length===1?'connection':'connections'}</p></div>
+ <div className="map-heading"><div><h1>Research graph</h1><p>{graph.nodes.length-sources.length} {graph.nodes.length-sources.length===1?'entry':'entries'} {!tree&&<>· {sources.length} {sources.length===1?'source':'sources'} </>}· {globalTree?roots.length+' '+(roots.length===1?'chain':'chains'):graph.links.length+' '+(graph.links.length===1?'connection':'connections')}</p></div>
  <div className="map-tools">
- <div className="map-switch" aria-label="Layout"><button aria-pressed={!tree} onClick={()=>tree&&layout(false,chosen.id)}>Network</button><button aria-pressed={tree} disabled={!chosen.note} title={chosen.note?'View this chain':'Select a citing entry to view its tree'} onClick={()=>!tree&&layout(true,chosen.id)}>Tree</button></div>
- {tree?<select className="root-select" value={first?.id} aria-label="Research chain" onChange={e=>layout(true,e.target.value)}>{roots.map(n=><option key={n.id} value={n.id}>{n.note?.parent?'Partial chain · ':''}{n.title}</option>)}</select>:<>
+ <div className="map-switch" aria-label="Layout"><button aria-pressed={!tree} onClick={()=>tree&&layout(false,globalTree?'':chosen.id)}>Network</button><button aria-pressed={tree} title="View all research chains" onClick={()=>!tree&&layout(true,'')}>Tree</button></div>
+ {tree?<select className="root-select" value={globalTree?'':first?.id} aria-label="Research chain" onChange={e=>layout(true,e.target.value)}><option value="">Global Tree · All chains</option>{roots.map(n=><option key={n.id} value={n.id}>{n.note?.parent?'Partial chain · ':''}{n.title}</option>)}</select>:<>
  <div className="map-switch"><button aria-pressed={!anchor} onClick={()=>scope('')}>Global</button><button aria-pressed={!!anchor} disabled={!anchor&&!chosen.note} onClick={()=>scope(anchor?.id||chosen.id)}>Local</button></div>
  {anchor&&<select aria-label="Connection depth" value={depth} onChange={e=>setDepth(+e.target.value)}>{[1,2,3,4].map(d=><option key={d} value={d}>{d} step{d>1?'s':''}</option>)}</select>}
  <select aria-label="Source visibility" value={mode} onChange={e=>setMode(e.target.value as SourceMode)}><option value="all">All sources</option><option value="shared">Shared sources only</option><option value="none">Hide sources</option></select></>}
@@ -206,12 +207,13 @@ export function ResearchMap({items,space,focus,open,scope,tree,layout}:Props){
  {focus&&!anchor&&<p>This entry is unavailable. Showing the full space.</p>}
  {chosen.note&&<div className="origin-bar">
  <div><small>{origin?(origin===chosen?'Chain origin · Selected':'Chain origin'):'Origin unavailable · Earliest visible entry'}</small><strong>{first?.title}</strong></div>
+ {globalTree&&first&&<button className="btn small" onClick={()=>layout(true,first.id)}>Focus chain</button>}
  {origin&&<button className="btn small" onClick={goHome}>Go to origin</button>}
  {path.length>1&&<button className="textbtn" aria-expanded={tracing} onClick={()=>trace(!tracing)}>{tracing?'Hide ancestry':'Trace ancestry'}</button>}</div>}
  {tracing&&path.length>1&&<ol className="lineage">{path.map((n,i)=><li key={n.id}><button aria-current={n===chosen?'step':undefined} onClick={()=>pick(n.id)}>{i+1}. {n.title}</button></li>)}</ol>}
  <div className="map-grid">
  <div className="map-board">
-  {tree&&first?<BranchTree items={graph.nodes} root={first.id} path={highlighted} center={center} chosen={chosen.id} pick={pick}/>:<MapCanvas initial={anchor?.id} graph={graph} chosen={chosen.id} pick={pick} path={highlighted} center={center}/>}
+  {tree&&first?<BranchTree items={graph.nodes} spaceTitle={subject} root={globalTree?undefined:first.id} path={highlighted} center={center} chosen={chosen.id} pick={pick}/>:<MapCanvas initial={anchor?.id} graph={graph} chosen={chosen.id} pick={pick} path={highlighted} center={center}/>}
  <div className="map-legend">{!tree&&<span><i className="root-ring"/>Origin</span>}{(Object.keys(colors) as Point['kind'][]).filter(kind=>graph.nodes.some(n=>n.kind===kind)).map(k=><span key={k}><Key kind={k}/>{k}</span>)}</div>
  </div>
  <section ref={panel} className="map-panel" aria-label="Graph details">
@@ -231,6 +233,6 @@ export function ResearchMap({items,space,focus,open,scope,tree,layout}:Props){
  {!edges.length&&<p>No connections in this view. Try all sources or the global graph.</p>}
  </>}
  </section></div>
- <p className="map-caption"> {tree?'Arrows follow the parent of each entry. The highlighted path leads back to the earliest visible entry. Select a synthesis to see its inputs in the details panel.':'Rings mark origins. Arrows lead from earlier contributions to follow-ups and syntheses. Dashed lines show citations. Shared sources may describe the same study.'}</p>
+ <p className="map-caption"> {globalTree&&'Dashed lines group the chains in this space. '}{tree?'Arrows follow the parent of each entry. The highlighted path leads back to the earliest visible entry. Select a synthesis to see its inputs in the details panel.':'Rings mark origins. Arrows lead from earlier contributions to follow-ups and syntheses. Dashed lines show citations. Shared sources may describe the same study.'}</p>
  </section>
 }

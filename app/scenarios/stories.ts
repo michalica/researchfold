@@ -49,7 +49,7 @@ export const stories:Story[]=[
   ['chains','Research chains','Open the full chain to move between answers, follow-ups and syntheses.','?view=chains'],
   ['bookmarks','Saved findings','Remove the example bookmarks and save a different finding.','?view=saved'],
   ['spaces','Research spaces','Switch between topics. Each has its own questions and answers.','?view=spaces'],
-  ['new-space','Create a space','Give a new subject its own opening question, then add a response.','?view=new-space'],
+  ['new-space','Create a space','Name a space, then add a question or finding whenever you are ready.','?view=new-space'],
  ]),
  ...section('Limits & recovery',[
   ['missing-source','Missing source','Try publishing the incomplete draft. Repair it with the sample source.',write,1],
@@ -57,7 +57,7 @@ export const stories:Story[]=[
   ['limit','Selection limit','13 answers include several repeats. The suggested selection skips repeats. Try selecting up to 12.',combine,3],
   ['withdrawn','Unavailable input','One contribution used in this synthesis was withdrawn. Its text stays hidden.','?finding=summary'],
   ['expired','Expired draft','A draft link has expired. Start a fresh response from the question.',write+'&draft=expired',1],
-  ['archived','Archived space','The opening question was withdrawn. Follow-ups are readable and new posts are blocked.','?finding=archived-reply'],
+  ['archived','Archived space','This space was archived. Follow-ups are readable and new posts are blocked.','?finding=archived-reply'],
   ['empty','No results','Clear the search or change the filter to return to the full feed.','?view=questions&q=zzzz'],
   ['offline','Loading failure','Use Try again to restore the simulated notebook.','?view=questions'],
   ['unavailable','Missing finding','Open an unavailable link and recover through Explore findings.','?finding=missing'],

@@ -1,15 +1,17 @@
 'use client'
+import {mergeFeed,readKey} from '@/lib/pages'
 import {PolicyLinks} from './policy-links'
 import {usePractice} from './practice'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {Bookmark,Download,Search,X,Plus,Menu,SlidersHorizontal,Sparkles,GitFork,FlaskConical,BookOpen,Home,LogOut,UserRound,Shield,Check,Rows3,CircleHelp,Link2,PenLine,ChevronDown,Flag} from 'lucide-react'
-import {type Note,type Snapshot,chainFor,directAnswers,questionQueue,neat} from '@/lib/model'
+import {type Note,type Snapshot,chainIndex,directAnswers,questionQueue,neat} from '@/lib/model'
 import {ResearchMap} from './graph'
 import {How} from './how'
 import {QuestionForm} from './questions'
+import {EmailLogin,loginRequest} from './email-login'
 import {GoogleButton} from './google'
 import {Directory,NewSpace} from './spaces'
-import {spaceLabel,topicList} from '@/lib/model'
+import {topicList} from '@/lib/model'
 import {copyText} from '@/lib/research'
 import {Modal,Guide,Choice} from './editor'
 import {type Actions,count,Featured,Entry,Detail,live} from './notebook'
@@ -24,11 +26,9 @@ const intro:Record<string,string[]>={
  moderation:['Reported findings','Review concerns, dismiss a report or remove a harmful post.'],
 }
 const empty:Snapshot={items:[],flags:[],admin:false,member:false}
-export default function Relay({initial,start,signIn,signOut,googleClient}:{googleClient:string,initial:Snapshot|null,start:string,signIn:string,signOut:string}){
+export default function Relay({initial,start,signIn,signOut,googleClient,emailLogin=false}:{emailLogin?:boolean,googleClient:string,initial:Snapshot|null,start:string,signIn:string,signOut:string}){
  const practice=usePractice()
- const googleToken=useRef('')
  const [loginOpen,setLoginOpen]=useState(false)
- const googleHeaders=():Record<string,string>=>googleToken.current?{'x-relay-google':googleToken.current}:{}
  const [url,setUrl]=useState(start)
  const [data,setData]=useState<Snapshot>(initial||empty)
  const [failure,setFailure]=useState(!initial)
@@ -38,6 +38,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
  const [postBusy,setPostBusy]=useState(false)
  const [shared,setShared]=useState('')
  const search=useRef<HTMLInputElement>(null)
+ const scrollToChain=useRef('')
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null)
  const params=new URL(url,'https://relay.local').searchParams
  const requestedView=params.get('view')||'explore'
@@ -48,9 +49,14 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
  const finding=data.items.find(n=>n.id===fid)
  const parent=data.items.find(n=>n.id===write||'m-'+n.id===write)||null
  const space=(finding||parent)?.space||params.get('space')||'ms'
- const subject=spaceLabel(space,data.items)
- const archived=space!=='ms'&&!data.items.some(n=>n.id===space&&n.kind==='Open question'&&live(n))
- const activeSpace=data.items.filter(n=>n.space===space)
+ const room=data.spaces?.find(s=>s.id===space)
+ const subject=room?.title||(space==='ms'?'Multiple sclerosis':'Archived space')
+ const archived=space!=='ms'&&!room
+ const [paging,setPaging]=useState(false)
+ const key=readKey(params)
+ const incomplete=!practice&&data.readKey!==key
+ const index=useMemo(()=>chainIndex(data.items),[data.items])
+ const activeSpace=useMemo(()=>data.items.filter(n=>n.space===space),[data.items,space])
  const linkFor=(id:string)=>id==='ms'?'/':'/?space='+encodeURIComponent(id)
  const inSpace=(v:string)=>v==='explore'?linkFor(space):'/?view='+v+(space==='ms'?'':'&space='+encodeURIComponent(space))
  const pending=write&&['new','m-new'].includes(write)
@@ -59,27 +65,23 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
  const backParams=new URLSearchParams(params);backParams.delete('write');backParams.delete('mode');backParams.delete('draft')
  const creatingSpace=!fid&&view==='new-space'
  const needsSignIn=!data.member&&(!!write||creatingSpace)
- const logIn=signIn.split('?')[0]+'?return_to='+encodeURIComponent(url)
+ const logIn=signIn
  function flash(text:string){if(timer.current)clearTimeout(timer.current);setMessage(text);timer.current=setTimeout(()=>setMessage(''),3200)}
  const invalidate=useRef(0)
  async function loginGoogle(token:string){
   if(practice)return false
   try{
-   const res=await fetch('/api/relay',{cache:'no-store',headers:{'x-relay-google':token}})
-   if(!res.ok)return false
-   const fresh:Snapshot=await res.json()
-   if(!fresh.member)return false
-   invalidate.current++
-   googleToken.current=token
-   setLoginOpen(false);setData(fresh);setFailure(false)
+   const result=await loginRequest({action:'google',token})
+   if(!result.ok)return false
+   location.reload()
    return true
   }catch{return false}
  }
- function clearGoogle(){
-  googleToken.current=''
-  setProfile(false);setMenu(false)
-  setData(s=>({...s,member:false,admin:false,flags:[],items:s.items.map(n=>({...n,mine:false}))}))
-  void refresh()
+ async function logoutWeb(){
+  try{
+   if(!(await loginRequest({action:'logout'})).ok)throw Error()
+   location.replace('/')
+  }catch{flash('Could not sign out. Please try again.')}
  }
  function authLink(e:React.MouseEvent){
   const href=(e.target as Element).closest('a')?.getAttribute('href')
@@ -91,25 +93,51 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
    if(href?.startsWith('#practice-vault?')){e.preventDefault();practice.download(new URLSearchParams(href.split('?')[1]))}
    return
   }
-  if(googleClient&&!data.member&&!needsSignIn&&!loginOpen&&href===logIn){e.preventDefault();setLoginOpen(true)}
-  if(googleToken.current&&href===signOut){e.preventDefault();clearGoogle()}
+  if(!data.member&&href===logIn){e.preventDefault();setLoginOpen(true)}
+  if(data.webSession&&href===signOut){e.preventDefault();void logoutWeb()}
  }
  async function refresh(){
   if(practice){setData(practice.read());setFailure(false);return}
   const rev=++invalidate.current
   try{
-   const res=await fetch('/api/relay',{cache:'no-store',headers:googleHeaders()})
-   if(rev===invalidate.current&&res.status===401&&googleToken.current){clearGoogle();flash('Sign in again to contribute.');return}
+   const res=await fetch('/api/relay?'+key,{cache:'no-store'})
    if(!res.ok)throw new Error()
    const fresh:Snapshot=await res.json()
    if(rev===invalidate.current){setData(fresh);setFailure(false)}
   }catch{if(rev===invalidate.current)setFailure(true)}
  }
+ async function more(){
+  if(!data.cursor||limit<rows.length){setLimit(limit+6);return}
+  const rev=++invalidate.current
+  setPaging(true)
+  try{
+   const res=await fetch('/api/relay?feed=1&cursor='+encodeURIComponent(data.cursor),{cache:'no-store'})
+   if(!res.ok)throw new Error()
+   const page:Snapshot=await res.json()
+   if(rev!==invalidate.current)return
+   setData(mergeFeed(data,page))
+   setLimit(limit+6)
+   setFailure(false)
+  }catch{if(rev===invalidate.current)setFailure(true)}
+  finally{setPaging(false)}
+ }
+ useEffect(()=>{
+  if(incomplete)void refresh()
+  return ()=>{invalidate.current++}
+ },[incomplete,key])
+ useEffect(()=>{
+  if(!incomplete&&fid&&scrollToChain.current===fid){
+   scrollToChain.current=''
+   document.getElementById('chain')?.scrollIntoView()
+  }
+ },[incomplete,fid])
+ const currentRefresh=useRef(refresh)
+ useEffect(()=>{currentRefresh.current=refresh})
  useEffect(()=>{
   if(!practice)try{const b=JSON.parse(localStorage.getItem('relay:saved')||'[]');if(Array.isArray(b))setSaved(b)}catch{}
   const pop=()=>{setLoginOpen(false);setUrl(location.pathname+location.search);setMenu(false);setProfile(false);setModal('');setLimit(6)}
   if(!practice)pop()
-  const refocus=()=>{if(document.visibilityState==='visible')void refresh()}
+  const refocus=()=>{if(document.visibilityState==='visible')void currentRefresh.current()}
   const keys=(e:KeyboardEvent)=>{
    if(e.key==='Escape'){setProfile(false);setMenu(false)}
    if(e.key==='/'&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA','SELECT'].includes((e.target as HTMLElement)?.tagName)){
@@ -119,7 +147,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
   if(!practice)window.addEventListener('popstate',pop)
   window.addEventListener('keydown',keys)
   if(!practice)document.addEventListener('visibilitychange',refocus)
-  if(!initial&&!practice)void refresh()
+
   return ()=>{window.removeEventListener('popstate',pop);window.removeEventListener('keydown',keys);document.removeEventListener('visibilitychange',refocus)}
  },[])
  useEffect(()=>{
@@ -164,7 +192,10 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
   write:(n,manual=false)=>compose(n,'answer',manual),
   ask:n=>compose(n,'ask'),
   synthesize:n=>compose(n,'synthesis'),
-  open:(n,chain=false)=>{nav('/?finding='+n.id);if(chain&&window.innerWidth<900)setTimeout(()=>document.getElementById('chain')?.scrollIntoView(),50)},
+  open:(n,chain=false)=>{
+   scrollToChain.current=chain&&window.innerWidth<900?n.id:''
+   nav('/?finding='+n.id)
+  },
   share:async n=>{if(practice&&n.id.startsWith('practice-')){flash('This post is only available in your practice session.');return}const link=location.origin+(practice?.link('/?finding='+n.id)??'/?finding='+n.id);if(await copyText(link))flash('Link copied');else setShared(link)}
  }
  async function shareSpace(){
@@ -177,9 +208,9 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
  async function request(p:unknown){
   if(!data.member)throw new Error('Sign in to contribute.')
   if(practice){const result=practice.change(p);setData(practice.read());return result}
-  const res=await fetch('/api/relay',{method:'POST',headers:{'content-type':'application/json','x-relay-client':'notebook',...googleHeaders()},body:JSON.stringify(p)})
+  const res=await fetch('/api/relay',{method:'POST',headers:{'content-type':'application/json','x-relay-client':'notebook','x-relay-scope':data.scope||''},body:JSON.stringify(p)})
   const out=await res.json() as {id:string,error?:string}
-  if(res.status===401){clearGoogle();setModal('');setLoginOpen(true)}
+  if(res.status===401){void refresh();setModal('');setLoginOpen(true)}
   if(!res.ok)throw new Error(out.error||'Unable to save this change.')
   await refresh()
   return out
@@ -192,29 +223,38 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
  }
  async function moderate(action:string,id:string){
   setPostBusy(true)
-  try{await request({id,action});setModal('');flash(action==='dismiss'?'Reports dismissed':'Post removed')}
+  try{await request({id,action});setModal('');flash(action==='archive-space'?'Space archived':action==='dismiss'?'Reports dismissed':'Post removed')}
   catch(e){setError((e as Error).message)}finally{setPostBusy(false)}
  }
  const flags=new Set(data.flags.map(f=>f.entry))
- const counts=new Map<string,number>()
+ const counts=new Map<Note[],number>()
+ const heads=new Map<Note[],Note|undefined>()
+ const feed=data.feed?new Set(data.feed):null
  const active=(['moderation','mine','saved'].includes(view)?data.items:activeSpace).filter(live)
  let rows=active.filter(n=>{
+  if(feed&&!feed.has(n.id))return false
   if(view==='saved'&&!saved.includes(n.id))return false
   if(view==='mine'&&!n.mine)return false
   if(view==='moderation'&&!flags.has(n.id))return false
   if(view==='questions'&&(!n.question||(effort!=='all'&&n.effort!==effort)))return false
   if(view==='chains'){
-   const branch=chainFor(n,data.items)
-   if(branch.find(live)?.id!==n.id)return false
+   const branch=index.get(n.id)!
+   if(!heads.has(branch))heads.set(branch,branch.find(live))
+   if(heads.get(branch)?.id!==n.id)return false
   }
   if(topic!=='All topics'&&topic!==n.topic)return false
   if(q&&!neat(q).split(/\s+/).every(word=>searchFor(n).includes(word)))return false
   return true
  })
- const size=(n:Note)=>{if(!counts.has(n.id))counts.set(n.id,chainFor(n,data.items).filter(live).length);return counts.get(n.id)!}
+ const size=(n:Note)=>{
+  const group=index.get(n.id)!
+  if(!counts.has(group))counts.set(group,group.filter(live).length)
+  return counts.get(group)!
+ }
  if(sort===options[2])rows.sort((a,b)=>size(b)-size(a))
  else if(sort!==options[1])rows.sort((a,b)=>a.original!==b.original?(a.original?1:-1):a.original?a.created-b.created:b.created-a.created)
  if(view==='questions'&&sort===options[0])rows=questionQueue(rows,effort,activeSpace)
+ const emptySpace=front&&!archived&&!failure&&!activeSpace.some(live)
  const firstOpen=questionQueue(rows.filter(n=>n.space===space),'all',activeSpace)[0]||null
  const brand=<a className="brand" aria-label="Researchfold" href={practice?.link('/')||'/'} onClick={e=>{e.preventDefault();nav('/')}}><img src="/favicon.svg" height="41" width="41" alt=""/>researchfold</a>
  const links=tabs.map(([v,label])=><button key={v} onClick={()=>go(v)} className={(view===v||v==='explore'&&view==='questions')&&!fid?'active':''}>{label}</button>)
@@ -225,22 +265,23 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
  return <div style={{display:'contents'}} onClick={authLink}>
  <header><div className="wrap header">{brand}<nav>{links}</nav>
  <div className="right"><button className={'bare savelink '+(view==='saved'?'active':'')} aria-label="Saved findings" onClick={()=>go('saved')}><Bookmark size={19}/><span>Saved</span></button>{auth}
- {data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Add an answer':'Help answer'):'Ask follow-up'}</button>}
+ {!incomplete&&data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Add an answer':'Help answer'):'Ask follow-up'}</button>}
  <button className="bare mobmenu" aria-label="Menu" aria-expanded={menu} onClick={()=>{setMenu(!menu);setProfile(false)}}>{menu?<X/>:<Menu/>}</button></div>
  </div>{menu&&<div className="mobilelinks">{links}<button onClick={()=>go('saved')}>Saved findings</button>{data.member?<><button onClick={()=>go('mine')}>My findings</button>{data.admin&&<button onClick={()=>go('moderation')}>Reports ({flags.size})</button>}<a href={signOut} target="_top">Sign out</a></>:<a href={logIn} target="_top">Sign in</a>}</div>}</header>
  {front&&<section className={space==='ms'?'hero':'hero generic'}><div className="wrap">
  <div className="hero-nav"><button className="mobile-space" onClick={()=>go('spaces')}><span>{subject}</span><ChevronDown size={14}/></button><button className="textbtn" onClick={()=>go('how')}>How to contribute</button></div>
  {space==='ms'?<h1>MS research, <i>connected.</i></h1>:<h1>{subject}</h1>}
- <p>{space==='ms'?'Explore multiple sclerosis research and build on what others find.':'Help answer a question or start your own.'}</p>
+ <p>{space==='ms'?'Explore multiple sclerosis research and build on what others find.':room?.description||'Help answer a question or start your own.'}</p>
  <div className="hero-tools"><form className="search" role="search" onSubmit={e=>{e.preventDefault();document.getElementById('browse')?.scrollIntoView()}}><Search size={21}/><input ref={search} value={q} aria-label="Search findings" placeholder="Search research" onChange={e=>set('q',e.target.value,true)}/>{q?<button type="button" className="bare" aria-label="Clear search" onClick={()=>set('q','',true)}><X size={17}/></button>:<kbd>/</kbd>}</form>
- {!archived&&<button className="btn primary start" onClick={()=>firstOpen?a.write(firstOpen):a.ask(null)}><Plus size={18}/>Contribute</button>}</div>
- {space!=='ms'&&<button className="textbtn space-share" onClick={shareSpace}><Link2 size={16}/>Copy space link</button>}
+ {!incomplete&&!emptySpace&&!archived&&<button className="btn primary start" onClick={()=>firstOpen?a.write(firstOpen):a.ask(null)}><Plus size={18}/>Contribute</button>}</div>
+ {!incomplete&&room?.canArchive&&data.member&&<button className="textbtn space-share" onClick={()=>act('archive-space')}>Archive space</button>}
+ {space!=='ms'&&<button className="textbtn space-share"  onClick={shareSpace}><Link2 size={16}/>Copy space link</button>}
  </div></section>}
  <main className="wrap">
  {!front&&<button className="crumb" onClick={()=>go('explore')}><Home size={16}/> {subject}</button>}
-  {archived&&!failure&&!['spaces','new-space'].includes(view)&&<div className="notice">This space is closed or unavailable. You can still read any remaining posts. <button className="textbtn" onClick={()=>go('spaces')}>Browse active spaces</button></div>}
+  {!incomplete&&archived&&!failure&&!['spaces','new-space'].includes(view)&&<div className="notice">This space is closed or unavailable. You can still read any remaining posts. <button className="textbtn" onClick={()=>go('spaces')}>Browse active spaces</button></div>}
  {failure&&<div className="notice" role="alert">Couldn’t load the latest posts. <button className="textbtn" onClick={refresh}>Try again</button></div>}
- {fid?(finding?<Detail n={finding} all={data.items} a={a} act={act} admin={data.admin}/>:<div className="empty"><h2>Finding unavailable</h2><button className="btn" onClick={()=>go('explore')}>Explore findings</button></div>):view==='spaces'||(creatingSpace&&!data.member)?<Directory items={data.items} show={id=>nav(linkFor(id))} create={()=>go('new-space')}/>:view==='new-space'?<NewSpace member={data.member} signIn={logIn} cancel={()=>go('spaces')} save={async p=>{const out=await request(p);nav(linkFor(out.id),true,true);flash(practice?'Practice space created':'Space created. Share the link to invite others.')}}/>:view==='graph'?<ResearchMap key={space+':'+params.get('focus')+':'+params.get('layout')} tree={params.get('layout')==='tree'} layout={(tree,id)=>nav(graphPath(id)+(tree?'&layout=tree':''),false)} items={data.items} space={space} focus={params.get('focus')||''} scope={id=>nav(graphPath(id),false)} open={n=>a.open(n)}/>:view==='how'?<How a={a} space={space} go={go} example={activeSpace.find(n=>live(n)&&!n.parent&&activeSpace.some(x=>x.parent===n.id&&live(x)))}/>:<>
+ {incomplete?(!failure&&<p role="status">Loading notebook…</p>):fid?(finding?<Detail n={finding} all={data.items} a={a} act={act} admin={data.admin}/>:<div className="empty"><h2>Finding unavailable</h2><button className="btn" onClick={()=>go('explore')}>Explore findings</button></div>):view==='spaces'||(creatingSpace&&!data.member)?<Directory spaces={data.spaces??[]} items={data.items} show={id=>nav(linkFor(id))} create={()=>go('new-space')}/>:view==='new-space'?<NewSpace key={data.scope} member={data.member} signIn={logIn} cancel={()=>go('spaces')} save={async p=>{const out=await request(p);nav(linkFor(out.id),true,true);flash(practice?'Practice space created':'Space created. Share the link to invite others.')}}/>:view==='graph'?<ResearchMap subject={subject} key={space+':'+params.get('focus')+':'+params.get('layout')} tree={params.get('layout')==='tree'} layout={(tree,id)=>nav(graphPath(id)+(tree?'&layout=tree':''),false)} items={data.items} space={space} focus={params.get('focus')||''} scope={id=>nav(graphPath(id),false)} open={n=>a.open(n)}/>:view==='how'?<How a={a} space={space} go={go} example={activeSpace.find(n=>live(n)&&!n.parent&&activeSpace.some(x=>x.parent===n.id&&live(x)))}/>:<>
  {intro[view]&&<div className="intro"><h1>{intro[view][0]}</h1><p>{intro[view][1]}</p></div>}
  <div className="grid" id="browse"><section className="feed">
  <div className="toolbar">
@@ -258,19 +299,32 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
  <p className="questions-intro">Questions stay open for more answers. Compare the evidence or add an independent check.</p></>}
  {view==='moderation'&&error&&<div className="error">{error}</div>}
  {rows.slice(0,limit).map(n=><div key={n.id}>{view==='moderation'&&data.admin&&<div className="notice">{data.flags.filter(f=>f.entry===n.id).map(f=>f.reason).join(' · ')} <button className="textbtn" disabled={postBusy} onClick={()=>moderate('dismiss',n.id)}>Dismiss reports</button></div>}<Entry n={n} all={data.items} a={a} mode={view}/></div>)}
- {!rows.length&&!failure&&<div className="empty"><BookOpen size={29}/><h2>{view==='saved'?'No saved findings yet':view==='moderation'?'No reports to review':'No matching findings'}</h2><p>{view==='saved'?'Use the bookmark icon on any finding to save it here.':'Try another topic or start a new question.'}</p><button className="btn" onClick={()=>go('explore')}>Explore all findings</button></div>}
- {limit<rows.length&&<button className="btn more" onClick={()=>setLimit(limit+6)}>Show more {view==='questions'?'questions':view==='chains'?'chains':'findings'}<ChevronDown size={16}/></button>}
+ {emptySpace&&<div className="empty">
+ <BookOpen size={29}/><h2>Start the first research chain</h2>
+ <p>Ask what you want to learn or share a finding with its sources.</p>
+ <div className="actions">
+ <button className="btn primary" onClick={()=>a.ask(null)}>Ask the first question</button>
+ <button className="btn" onClick={()=>a.write(null,true)}>Share a finding</button>
+ </div></div>}
+ {!emptySpace&&!rows.length&&!failure&&<div className="empty"><BookOpen size={29}/><h2>{view==='saved'?'No saved findings yet':view==='moderation'?'No reports to review':'No matching findings'}</h2><p>{view==='saved'?'Use the bookmark icon on any finding to save it here.':'Try another topic or start a new question.'}</p><button className="btn" onClick={()=>go('explore')}>Explore all findings</button></div>}
+ {(limit<rows.length||data.cursor)&&<button disabled={paging} className="btn more" onClick={more}>Show more {view==='questions'?'questions':view==='chains'?'chains':'findings'}<ChevronDown size={16}/></button>}
  </section><Featured all={activeSpace} a={a} space={space} go={go}/></div>
  </>}
  </main>
  <footer><div className="wrap">{brand}<p>For education only. Researchfold does not provide medical advice.</p><a className="textbtn" href={(practice?'#practice-vault':'/vault')+'?space='+encodeURIComponent(space)} download><Download size={16}/> Obsidian vault</a><button className="textbtn" onClick={()=>go('how')}>Guidelines</button><a className="textbtn" href="/legal">Terms &amp; privacy</a></div></footer>
- {data.member&&!archived&&write&&(pending||parent&&live(parent))&&(mode==='ask'?
- <QuestionForm key={space+':'+write} parent={parent} member={data.member} subject={subject} space={space} signIn={logIn} close={()=>nav(hydrate(backParams),false,true)} submit={publish}/>:
- <Guide key={[space,write,mode,draftId].join(':')} parent={parent} own={()=>a.write(null)} subject={subject} space={space} manual={write.startsWith('m-')} notes={data.items} member={data.member} signIn={logIn} post={publish} onClose={()=>nav(hydrate(backParams),false,true)} synthesis={mode==='synthesis'} draftId={draftId}/>)}
+ {!incomplete&&data.member&&!archived&&write&&(pending||parent&&live(parent))&&(mode==='ask'?
+ <QuestionForm key={data.scope+space+':'+write} parent={parent} member={data.member} subject={subject} space={space} signIn={logIn} close={()=>nav(hydrate(backParams),false,true)} submit={publish}/>:
+ <Guide scope={data.scope} key={[data.scope,space,write,mode,draftId].join(':')} parent={parent} own={()=>a.write(null)} subject={subject} space={space} manual={write.startsWith('m-')} notes={data.items} member={data.member} signIn={logIn} post={publish} onClose={()=>nav(hydrate(backParams),false,true)} synthesis={mode==='synthesis'} draftId={draftId}/>)}
  {shared&&<Modal slim onClose={()=>setShared('')} label="Copy link"><h2>Share this link</h2><input aria-label="Share link" autoFocus readOnly value={shared} onFocus={e=>e.target.select()}/></Modal>}
- {data.member&&modal&&finding&&<Modal slim onClose={()=>setModal('')} label="Manage post">
+ {data.member&&modal==='archive-space'&&room?.canArchive&&<Modal slim onClose={()=>setModal('')} label="Archive space">
+ <h2>Archive {subject}?</h2>
+ <p>This clears the space name and description and stops new contributions. Published posts stay readable. This cannot be undone.</p>
+ {error&&<p role="alert">{error}</p>}
+ <div className="actions"><button disabled={postBusy} className="btn primary" onClick={()=>moderate('archive-space',space)}>Archive space</button><button className="btn" onClick={()=>setModal('')}>Cancel</button></div>
+ </Modal>}
+ {data.member&&modal&&modal!=='archive-space'&&finding&&<Modal slim onClose={()=>setModal('')} label="Manage post">
  <h2>{modal==='withdraw'?'Withdraw your post?':'Remove this finding?'}</h2>
- <p>The text and sources will be removed. {finding.kind==='Open question'?'This closes the space to new contributions. ':''}Other people’s follow-ups will remain available. This cannot be undone.</p>
+ <p>The text and sources will be removed. Other people’s follow-ups will remain available. This cannot be undone.</p>
  {error&&<p role="alert">{error}</p>}
  <div className="actions"><button disabled={postBusy} className="btn primary" onClick={()=>moderate(modal,finding.id)}>Confirm removal</button><button className="btn" onClick={()=>setModal('')}>Cancel</button></div>
  </Modal>}
@@ -278,9 +332,11 @@ export default function Relay({initial,start,signIn,signOut,googleClient}:{googl
   <h2>Sign in to contribute</h2>
   <p>You can read findings and explore sources while signed out. Sign in to ask a question, share research or start a space.</p>
  {!practice&&<PolicyLinks/>}
+  {emailLogin&&!practice&&<EmailLogin/>}
   {googleClient&&<GoogleButton client={googleClient} onLogin={loginGoogle}/>}
   <div className="actions">
-  <a className={googleClient?'btn full':'btn primary full'} href={logIn} target="_top">{practice?'Sign in for practice':'Continue with ChatGPT'}</a>
+  {practice&&<a className="btn primary full" href={logIn}>Sign in for practice</a>}
+  {!practice&&!emailLogin&&!googleClient&&<p role="status">Sign-in is unavailable in this preview.</p>}
   <button className="btn full" onClick={closeSignIn}>Keep reading</button>
   </div>
  </Modal>}

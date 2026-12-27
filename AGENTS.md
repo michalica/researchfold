@@ -5,7 +5,7 @@ The site owner wants to continue developing this project locally. The starting p
 ## Start here
 
 Use Node 24, npm, and Git. From this folder run npm ci, then npm run setup:local and npm run dev. For the optional two additional entries, use npm run setup:local -- ../published.json in place of setup:local. It can be repeated without replacing existing entries. Local migrations use only the emulated DB. Starter content seeds on the first snapshot. Never commit the separate data file, local DB, secrets, or auth tokens. Do not copy production user identities into local fixtures.
-Open the loopback URL printed by Vite, normally http://localhost:5173. For portable development use /signin-with-chatgpt?return_to=/ for the local test identity or open /scenarios for isolated examples. Never expose simulated identity over a public network. Local data and sign-in do not sync with the hosted site.
+Open the loopback URL printed by Vite, normally http://localhost:5173. Use /scenarios for isolated examples. Standalone Cloudflare staging ignores all Sites identity headers. Keep MCP tools closed until OAuth is tested. Never expose simulated identity over a public network. Local data and sign-in do not sync with the hosted site.
 Run npm test for TypeScript, repository, MCP and scenario tests, then npm run build. After a schema change, generate a migration with npm run db:generate and inspect it before applying locally. Keep existing migrations intact.
 
 ## Product decisions

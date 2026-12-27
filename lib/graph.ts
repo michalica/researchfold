@@ -80,7 +80,13 @@ export function ancestry(points:Map<string,Point>,start:string){
  }
  return path.reverse()
 }
-export function branchLayout(entries:Point[],root:string){
+export function treeRoots(entries:Point[]){
+ const ids=new Set(entries.filter(n=>n.note).map(n=>n.id))
+ return entries.filter(n=>n.note&&(!n.note.parent||!ids.has(n.note.parent)))
+}
+
+// No root means every visible chain. The space label is layout metadata only.
+export function branchLayout(entries:Point[],root?:string){
  const children=new Map<string,Point[]>()
  for(const n of entries){
   const p=n.note?.parent
@@ -99,7 +105,12 @@ export function branchLayout(entries:Point[],root:string){
   pos.x=xs.length?(xs[0]+xs[xs.length-1])/2:124+leaves++*234
   return pos.x
  }
- const first=entries.find(n=>n.id===root&&n.note)
- if(first)visit(first,0)
- return {positions,width:leaves*234+14,height}
+ if(root){
+  const first=entries.find(n=>n.id===root&&n.note)
+  if(first)visit(first,0)
+ }else{
+  for(const start of treeRoots(entries))visit(start,1)
+ }
+ const width=leaves*234+14
+ return {positions,width,height}
 }

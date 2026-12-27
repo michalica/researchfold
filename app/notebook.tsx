@@ -3,7 +3,7 @@ import {SizeTag} from './workload'
 import {entrySize,workSize,questionSize,defaultSelection,reported,type Size} from '@/lib/workload'
 import {usePractice} from './practice'
 import {Bookmark,BookOpen,Link2,GitFork,FlaskConical,ChartNoAxesCombined,FileText,Lightbulb,Plus,Scale,BookOpenCheck,Sparkles,Microscope,GitBranch,Check,CircleHelp,Download,ChevronDown,ExternalLink} from 'lucide-react'
-import {nextWork,relationHelp,type Note,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
+import {nextWork,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
 export type Actions={
  graph:(n:Note)=>void
  signIn:string|null
@@ -31,23 +31,25 @@ export function Byline({n}:{n:Note}){
 }
 export function Entry({n,all,a,mode}:{n:Note,all:Note[],a:Actions,mode:string}){
  const practice=usePractice()
- const qs=mode==='questions',group=mode==='chains',branch=chainFor(n,all).filter(live),ext=branch.length-1
+ const qs=mode==='questions',group=mode==='chains',branch=n.card?[]:chainFor(n,all).filter(live),length=n.card?.chain??branch.length,ext=length-1
  const refs=new Set((group?branch:[n]).flatMap(b=>b.sources.map(s=>s.url)))
- const t=tile(n),task=qs||isTask(n),answers=directAnswers(n,all)
+ const t=tile(n),task=qs||isTask(n),answers=n.card?[]:directAnswers(n,all)
+ const answerCount=n.card?.answers??answers.length
  return <article className="entry">
   <div className="entry-top">{task&&!group?<Badge kind={effortLabel(n.effort)} size={questionSize(n.effort)}/>:group?<span className="badge green"><GitFork size={15}/>Research chain</span>:<Badge kind={n.kind} size={entrySize(n,all)}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span><Save n={n} a={a}/></div>
   <a className="summary" href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n,group)}}}>
-   <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answers.length,'answer')}{answers.length>0?' · '+count(new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>
+   <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'answer')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>
    {!qs&&t>=0&&<div className={'tile t'+t} aria-hidden="true"/>}
   </a>
   <div className="meta"><Byline n={n}/>{!!refs.size&&<button className="source-count" onClick={()=>a.open(n)}><FileText size={16}/>{count(refs.size,'source')}</button>}
-   {!task&&(group||ext>0)?<button onClick={()=>a.open(n,true)}><GitFork size={17}/>{count(branch.length,'entry')} in chain</button>:null}
-   {a.signIn?<button className="take" onClick={()=>a.open(n,group)}>{group?'View chain':task?'View question':'Read finding'}</button>:<button className="take" onClick={()=>n.question?a.write(n):a.ask(n)}>{!n.question?'Ask follow-up':answers.length?'Add an answer':'Help answer'}</button>}
+   {!task&&(group||ext>0)?<button onClick={()=>a.open(n,true)}><GitFork size={17}/>{count(length,'entry')} in chain</button>:null}
+   {a.signIn?<button className="take" onClick={()=>a.open(n,group)}>{group?'View chain':task?'View question':'Read finding'}</button>:<button className="take" onClick={()=>n.question?a.write(n):a.ask(n)}>{!n.question?'Ask follow-up':answerCount?'Add an answer':'Help answer'}</button>}
   </div>
  </article>
 }
 export function Featured({all,a,space,go}:{all:Note[],a:Actions,space:string,go:(s:string)=>void}){
- const root=all.filter(n=>live(n)&&!n.parent).map(n=>chainFor(n,all).filter(live)).sort((a,b)=>b.length-a.length)[0]||[]
+ const index=chainIndex(all)
+ const root=all.filter(n=>live(n)&&!n.parent).map(n=>index.get(n.id)!.filter(live)).sort((a,b)=>b.length-a.length)[0]||[]
  const path:Note[]=[]
  let head:Note|undefined=root[0]
  while(head&&path.length<3){

@@ -12,7 +12,7 @@ export const sizes=Object.keys(plans) as Size[]
 export const questionSize=(effort?:Effort):Size=>effort==='quick'?'S':'L'
 export function workSize(parent:Note|null,notes:Note[],inputs?:string[]):Size{
  if(!inputs)return questionSize(parent?.effort)
- return inputs.length>=2&&inputs.length<=3&&inputs.every(id=>notes.some(n=>n.id===id&&n.kind==='Quick answer'&&!n.report?.trim()))?'M':'XL'
+ return inputs.length>=2&&inputs.length<=3&&inputs.every(id=>notes.some(n=>n.id===id&&n.kind==='Quick answer'&&!n.hasReport&&!n.report?.trim()))?'M':'XL'
 }
 export function defaultSelection(parent:Note|null,eligible:Note[]){
  const direct=eligible.filter(x=>x.parent===parent?.id)
@@ -23,6 +23,10 @@ export function entrySize(n:Note,notes:Note[]):Size|undefined{
  if(n.kind==='Question'||n.kind==='Open question')return questionSize(n.effort)
  if(n.kind==='Quick answer')return 'S'
  if(n.kind!=='Synthesis')return 'L'
+ if(n.card){
+  if(n.inputs.length<2||n.card.inputs!==n.inputs.length)return
+  return n.inputs.length<=3&&n.card.quick===n.inputs.length?'M':'XL'
+ }
  if(n.inputs.length<2||n.inputs.some(id=>!notes.some(x=>x.id===id&&x.status==='published')))return
  return workSize(n,notes,n.inputs)
 }

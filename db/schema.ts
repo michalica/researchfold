@@ -23,7 +23,7 @@ export const findings = sqliteTable('findings', {
   viaMcp: integer('via_mcp').notNull().default(0),
   assisted: integer('assisted').notNull().default(0),
   status: text('status').notNull().default('published')
-}, t=> [index('entries_by_space').on(t.space),index('entries_by_parent').on(t.parent),index('entries_by_time').on(t.created),index('entries_by_person').on(t.authorId,t.created)])
+}, t=> [index('entries_feed').on(t.space,t.status,t.created,t.id),index('entries_by_space').on(t.space),index('entries_by_parent').on(t.parent),index('entries_by_time').on(t.created),index('entries_by_person').on(t.authorId,t.created)])
 export const reports = sqliteTable('reports',{
   entry: text('entry').notNull(),
   userId: text('user_id').notNull(),
@@ -40,3 +40,32 @@ export const drafts = sqliteTable('drafts',{
   inputs: text('inputs').notNull(),
   created: integer('created').notNull(),
 },t=>[index('drafts_by_person').on(t.authorId,t.created)])
+
+// Short-lived pseudonymous counters for magic link requests.
+export const loginRequests=sqliteTable('login_requests',{
+ id:text('id').primaryKey(),
+ bucket:text('bucket').notNull(),
+ created:integer('created').notNull()
+},t=>[index('login_requests_time').on(t.created),index('login_requests_bucket').on(t.bucket,t.created)])
+
+export const loginLinks=sqliteTable('login_links',{
+ digest:text('digest').primaryKey(),
+ browser:text('browser').notNull(),
+ uid:text('uid').notNull(),
+ expires:integer('expires').notNull()
+},t=>[index('login_links_expiry').on(t.expires)])
+
+export const loginSessions=sqliteTable('login_sessions',{
+ digest:text('digest').primaryKey(),
+ uid:text('uid').notNull(),
+ expires:integer('expires').notNull()
+},t=>[index('login_sessions_expiry').on(t.expires)])
+
+export const spaces=sqliteTable('spaces',{
+ id:text('id').primaryKey(),
+ title:text('title').notNull(),
+ description:text('description').notNull().default(''),
+ ownerId:text('owner_id'),
+ created:integer('created').notNull(),
+ archived:integer('archived').notNull().default(0)
+},t=>[index('spaces_by_owner').on(t.ownerId,t.created)])

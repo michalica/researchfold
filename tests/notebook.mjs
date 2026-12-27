@@ -147,20 +147,21 @@ assert.equal(chainFor(mri,after.items).length,6)
 await assert.rejects(()=>update(db,b,{...newPost,id:firstPost.id}))
 assert.equal((await snapshot(db,admin)).flags.length,0)
 const sp={action:'new-space',draft:{title:'Sleep research',question:'How do working hours affect sleep?',alias:'Ari'},consent:true}
-const {id}=await update(db,a,sp)
+const {id,questionId}=await update(db,a,sp)
+assert.notEqual(id,questionId)
 await assert.rejects(()=>update(db,b,sp))
-const space=(await snapshot(db,null)).items.find(x=>x.id===id)
+const space=(await snapshot(db,null)).items.find(x=>x.id===questionId)
 const opening=makePrompt(space,[space],space.question,id,sp.draft.title)
 assert.ok(opening.includes('Sleep research')&&opening.includes('overlooked connection')&&opening.includes('[TYPE]\nExtends'))
 assert.ok(!opening.includes('multiple sclerosis')&&!opening.includes('Previous note'))
-const extra=await update(db,b,{...newPost,space:id,id,draft:{...newPost.draft,title:'A follow-up from another person',topic:'Evidence'}})
-await assert.rejects(()=>update(db,b,{...newPost,id,space:'ms'}))
+const extra=await update(db,b,{...newPost,space:id,id:questionId,draft:{...newPost.draft,title:'A follow-up from another person',topic:'Evidence'}})
+await assert.rejects(()=>update(db,b,{...newPost,id:questionId,space:'ms'}))
 const all=(await snapshot(db,null)).items
 const follow=makePrompt(all.find(n=>n.id===extra.id),all,'Which study tested this elsewhere?',id,sp.draft.title)
 assert.ok(follow.includes('what this adds or corrects')&&follow.includes('A follow-up from another person'))
 assert.ok(follow.includes('Earlier observation')&&follow.includes(newPost.draft.body)&&!follow.includes(a.uid))
 console.log('PASS | Broad topics, space openings, follow-ups, complete references, long questions and unverified replies.')
-assert.equal(collections(all).length,2)
+assert.equal(collections(all,(await snapshot(db,null)).spaces).length,2)
 assert.equal(all.filter(n=>n.space===id).length,2)
 const archive=unzipSync(vault(first.items,'https://example.org'))
 assert.equal(Object.keys(archive).length,13)
@@ -419,7 +420,7 @@ try{
  const pair=await crypto.subtle.generateKey(alg,true,['sign','verify'])
  const publicKey=await crypto.subtle.exportKey('jwk',pair.publicKey)
  const client='1234-relaytest.apps.googleusercontent.com'
- const now=Math.floor(Date.now()/1000),identity={iss:'https://accounts.google.com',sub:'testid',aud:client,exp:now+3600,iat:now}
+ const now=Math.floor(Date.now()/1000),identity={iss:'https://accounts.google.com',sub:'testid',email:'test@example.org',email_verified:true,aud:client,exp:now+3600,iat:now}
  globalThis.fetch=async url=>{
   assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs')
   return Response.json({keys:[{...publicKey,kid:'test',use:'sig',alg:'RS256'}]})
@@ -432,8 +433,190 @@ try{
  }
  const good=await sign(identity)
  assert.deepEqual(await googleIdentity(good,client),{uid:'google:testid',admin:false})
+ const {webLogin,sessionIdentity}=await import('../lib/web-login')
+ const session=await webLogin(new Request('https://example.org/api/email',{method:'POST',
+  headers:{origin:'https://example.org','x-relay-client':'notebook','content-type':'application/json'},
+  body:JSON.stringify({action:'google',token:good})}),db,{GOOGLE_CLIENT_ID:client},false)
+ assert.equal(session.status,200)
+ const authHeaders=new Headers({cookie:session.headers.getSetCookie()[0].split(';')[0]})
+ assert.deepEqual(await sessionIdentity(db,authHeaders),{uid:'google:testid',admin:false})
+ base.exec('UPDATE login_sessions SET expires=0')
+ assert.equal(await sessionIdentity(db,authHeaders),null)
  assert.equal(await googleIdentity(good,''),null)
- for(const change of [{aud:'other'},{iss:'other'},{exp:now-1},{nbf:now+30}])assert.equal(await googleIdentity(await sign({...identity,...change}),client),null)
+ for(const change of [{email_verified:false},{email:'test@sub.mailinator.com'},{aud:'other'},{iss:'other'},{exp:now-1},{nbf:now+30}])assert.equal(await googleIdentity(await sign({...identity,...change}),client),null)
  assert.equal(await googleIdentity(good.slice(0,-8)+'test',client),null)
 }finally{globalThis.fetch=realFetch}
 console.log('PASS | Local Google identity fixtures for valid, invalid and expired credentials, no moderator access.')
+{
+
+const {mergeFeed,readKey}=await import('../lib/pages')
+const {webSnapshot}=await import('../lib/repository')
+const readFrom=query=>readKey(new URLSearchParams(query))
+assert.equal(readFrom(''),'feed=1')
+assert.equal(readFrom('view=graph&space=ms'),'space=ms')
+assert.equal(readFrom('write=m-two-scans&draft=secret'),'branch=two-scans')
+assert.equal(readFrom('view=saved'),'all')
+assert.equal(readFrom('q=private'),'space=ms')
+const branchPage=await webSnapshot(db,a,'branch=two-scans')
+assert.equal(branchPage.readKey,'branch=two-scans')
+assert.deepEqual(new Set(branchPage.items.map(x=>x.id)),new Set(chainFor(first.items.find(n=>n.id==='two-scans'),(await snapshot(db,a)).items).map(x=>x.id)))
+const {chainIndex}=await import('../lib/model')
+const {monitored}=await import('../lib/operations')
+const original=await snapshot(db,a)
+const index=chainIndex(original.items)
+for(const n of original.items)assert.deepEqual(index.get(n.id),chainFor(n,original.items))
+assert.ok(original.scope&&!original.scope.includes(a.uid))
+assert.equal(original.scope,(await snapshot(db,a)).scope)
+assert.notEqual(original.scope,(await snapshot(db,b)).scope)
+assert.equal((await snapshot(db,null)).scope,undefined)
+const add=base.prepare(`INSERT INTO findings(id,parent,title,alias,author_id,kind,topic,body,
+ limitation,question,sources,created,report) VALUES(?,?,'Title','Contributor','fixture','Supports',
+ 'Other','body','','','[{"url":"https://example.org"}]',?,'Private test marker')`)
+for(let i=0;i<60;i++)add.run('fixture-'+i,'two-scans',Date.now()+60000)
+let page=await snapshot(db,a,{mode:'feed'})
+assert.equal(page.feed.length,24)
+assert.equal(page.items.length,24)
+assert.ok(page.cursor)
+assert.ok(!JSON.stringify(page).includes('Private test marker'))
+assert.throws(()=>mergeFeed(page,{...page,scope:'other'}))
+await assert.rejects(snapshot(db,a,{mode:'feed',cursor:'invalid'}))
+const all=await snapshot(db,a)
+while(page.cursor){
+ const next=await snapshot(db,a,{mode:'feed',cursor:page.cursor})
+ assert.ok(next.feed.every(id=>!page.feed.includes(id)))
+ page=mergeFeed(page,next)
+}
+assert.deepEqual(new Set(page.items.map(n=>n.id)),new Set(all.items.filter(n=>n.space==='ms'&&n.status==='published').map(n=>n.id)))
+for(const n of page.items){
+ if(n.status!=='published')continue
+ const answers=directAnswers(n,all.items)
+ assert.equal(n.card.answers,answers.length)
+ assert.equal(n.card.links,new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size)
+ assert.equal(n.card.chain,chainFor(n,all.items).filter(x=>x.status==='published').length)
+}
+const errors=[]
+const logger=console.error
+try{
+ console.error=msg=>errors.push(msg)
+ const handler=monitored('read',async()=>{throw Error('sensitive input')})
+ assert.equal((await handler(new Request('https://example.org/?private=1'))).status,500)
+ assert.equal(errors.length,1)
+ assert.deepEqual(Object.keys(JSON.parse(errors[0])),['event','operation','status','ms'])
+ assert.doesNotMatch(errors[0],/sensitive|private/)
+}finally{console.error=logger}
+console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence and sanitized diagnostics.')
+}
+
+{
+ const {webLogin,sessionIdentity,emailEnabled}=await import('../lib/web-login')
+ const {mailbox}=await import('../lib/mail-policy')
+ for(const email of ['a@mailinator.com','x@Sub.YOPmail.com','a@10minutemail.com','a@temp-mail.org','a@bad..com','a@host.test:82','a@foo.org@bar.org','x@localhost','a@host.org\r\nbcc:bad'])assert.equal(mailbox(email),null,email)
+ assert.equal(mailbox('user+group@Example.ORG'),'user+group@example.org')
+ assert.equal(mailbox('a@mailinator.com.example.org'),'a@mailinator.com.example.org')
+ const origin='https://research.example.org'
+ const config={LOGIN_ORIGIN:origin,LOGIN_PEPPER:'z'.repeat(48),LOGIN_FROM:'Researchfold <test@example.org>',RESEND_API_KEY:'synthetic'}
+ assert(!emailEnabled({}))
+ assert(emailEnabled(config))
+ let sent=[],fail=false
+ const original=globalThis.fetch
+ const post=(body,cookie='',site=origin,platform=false)=>webLogin(new Request(origin+'/api/email',{
+  method:'POST',headers:{origin:site,'content-type':'application/json','x-relay-client':'notebook',cookie},body:JSON.stringify(body)
+ }),db,config,platform)
+ const ask=email=>post({action:'request',email})
+ const cookies=r=>r.headers.getSetCookie()[0].split(';')[0]
+ const read=cookie=>sessionIdentity(db,new Headers({cookie}))
+ const latest=()=>({action:'confirm',token:sent.at(-1).text.split('#')[1].slice(0,64)})
+ try{
+  globalThis.fetch=async (url,options)=>{
+   assert.equal(url,'https://api.resend.com/emails')
+   sent.push(JSON.parse(options.body))
+   return new Response('{}',{status:fail?503:200})
+  }
+  assert.equal((await post({action:'request',email:'a@example.org'},'','https://other.example')).status,403)
+  assert.equal((await post({action:'request',email:'a@example.org'},'',origin,true)).status,409)
+  assert.equal((await ask('a@sub.mailinator.com')).status,400)
+  assert.equal(sent.length,0)
+  const requested=await ask('person@example.org')
+  assert.equal(requested.status,200)
+  assert.equal((await ask('PERSON@example.org')).status,429)
+  assert.equal(sent.length,1)
+  const binding=cookies(requested),confirm=latest()
+  assert.match(confirm.token,/^[0-9a-f]{64}$/)
+  assert.equal((await post(confirm,'__Host-rf-browser='+'a'.repeat(64))).status,401)
+  const stored=JSON.stringify(base.prepare('SELECT * FROM login_links').all())
+  assert(!stored.includes(confirm.token)&&!stored.includes('person@example.org'))
+  const signed=await post(confirm,binding)
+  assert.equal(signed.status,200)
+  assert.match(signed.headers.getSetCookie()[0],/Secure; HttpOnly; SameSite=Lax/)
+  const session=cookies(signed)
+  assert.equal((await post(confirm,binding)).status,401)
+  const user=await read(session)
+  assert.match(user.uid,/^email:[a-f0-9]{64}$/)
+  assert.equal(user.admin,false)
+  assert.equal((await post({action:'logout'},session)).status,200)
+  assert.equal(await read(session),null)
+  const expired=cookies(await ask('late@example.org'))
+  base.exec('UPDATE login_links SET expires=0')
+  assert.equal((await post(latest(),expired)).status,401)
+  fail=true
+  assert.equal((await ask('failure@example.org')).status,503)
+  assert.equal(base.prepare('SELECT count(*) n FROM login_links').get().n,0)
+ }finally{globalThis.fetch=original}
+ console.log('PASS | Disposable domain policy, email origin, cooldown, binding, single use, logout, expiry and delivery errors.')
+}
+
+{
+ const owner={uid:'space-owner',admin:false}
+ const create=draft=>update(db,owner,{action:'new-space',draft})
+ const room=await create({title:'  Empty   notebook  '})
+ const blank=await snapshot(db,owner,{mode:'space',space:room.id})
+ assert.equal(blank.items.length,0)
+ assert.deepEqual(blank.spaces,[{id:room.id,title:'Empty notebook',description:'',canArchive:true}])
+ assert.equal(collections(blank.items,blank.spaces)[0].notes.length,0)
+ assert.equal((await snapshot(db,null,{mode:'space',space:room.id})).spaces[0].canArchive,false)
+ assert.ok(!JSON.stringify(blank).includes(owner.uid))
+ await assert.rejects(create({title:'empty notebook'}),e=>e.status===409)
+ for(const draft of [{title:''},{title:'Three',question:'short'},{title:'Invalid',description:'x'.repeat(321)},{title:'Spam',description:'https://example.org'}])
+  await assert.rejects(create(draft),e=>e.status===400)
+ const list=await tool('list_questions',{space:room.id})
+ assert.equal(list.total,0)
+ assert.ok(list.spaces.some(s=>s.id===room.id))
+ const root=await tool('publish_question',{space:room.id,question:'What is the first open question?',effort:'deep'})
+ assert.equal(root.parent,null)
+ assert.ok((await tool('research_prompt',{id:root.id})).prompt.includes('Empty notebook'))
+ const second=await create({title:'Research methods',description:'Open protocols',question:'   '})
+ const posted=await update(db,owner,{...newPost,id:null,space:second.id,draft:{...fill,kind:'Analysis',topic:'Evidence'}})
+ const contents=await snapshot(db,null,{mode:'space',space:second.id})
+ assert.equal(contents.items.length,1)
+ assert.equal(contents.items[0].id,posted.id)
+ assert.equal(contents.items[0].parent,null)
+ assert.equal(contents.spaces[0].description,'Open protocols')
+ const third=await create({title:'First study',question:'What should we study first?',effort:'quick'})
+ assert.equal((await snapshot(db,null,{mode:'space',space:third.id})).items[0].effort,'quick')
+ await update(db,owner,{action:'withdraw',id:third.questionId})
+ await update(db,b,{action:'ask',space:third.id,draft:q})
+ await assert.rejects(update(db,b,{action:'archive-space',id:third.id}),e=>e.status===403)
+ await update(db,owner,{action:'archive-space',id:third.id})
+ await assert.rejects(update(db,b,{action:'ask',space:third.id,draft:q}),/archived/)
+ await assert.rejects(create({title:'Fourth study'}),e=>e.status===409)
+ await assert.rejects(update(db,admin,{action:'archive-space',id:'ms'}))
+ console.log('PASS | Empty spaces, optional fields, first web finding, MCP question, withdrawals, archive permissions and daily limit.')
+}
+{
+ const old=new DatabaseSync(':memory:')
+ const migrations=readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort()
+ const apply=f=>old.exec(readFileSync('drizzle/'+f,'utf8').replaceAll('--> statement-breakpoint',''))
+ migrations.filter(f=>f<'0008').forEach(apply)
+ const seed=old.prepare(`INSERT INTO findings(id,space,parent,author_id,alias,topic,kind,title,body,limitation,question,sources,created,status)
+ VALUES(?,?,?,'fixture','Contributor',?,?,'Title','','','Example question?','[]',1,?)`)
+ seed.run('old','old',null,'Legacy','Open question','published')
+ seed.run('reply','old','old','Other','Supports','published')
+ seed.run('closed','closed',null,'Retired','Open question','withdrawn')
+ apply('0008_spaces.sql')
+ assert.equal(old.prepare("SELECT title FROM spaces WHERE id='old'").get().title,'Legacy')
+ assert.equal(old.prepare("SELECT parent FROM findings WHERE id='reply'").get().parent,'old')
+ assert.equal(old.prepare("SELECT archived FROM spaces WHERE id='closed'").get().archived,1)
+ assert.equal(old.prepare("SELECT count(*) n FROM spaces").get().n,3)
+ old.close()
+ console.log('PASS | Legacy migration preserves IDs, parent links, default space and previous archive state.')
+}

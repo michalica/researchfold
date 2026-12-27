@@ -78,3 +78,6 @@
  .map-tools .map-switch button{flex:1;text-align:center;padding:6px 5px}
  .map-grid:has(.branch-view) .map-board{height:clamp(470px,64svh,620px)}
 }
+.branch-space{position:absolute;transform:translateX(-50%);width:218px;height:100px;border-radius:16px;background:#075e50;color:white;display:grid;align-content:center;gap:4px;padding:8px 14px;text-align:center;box-sizing:border-box}
+.branch-space span{font-size:.875rem;color:#c5eee6}
+.branch-space strong{font-size:1.1rem;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

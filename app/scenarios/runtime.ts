@@ -1,3 +1,4 @@
+import {spaceFields} from '@/lib/spaces'
 import type {Practice} from '../practice'
 import {type Note,type Snapshot,type Draft,chainFor,evidenceFor,normalize,reasons,topics} from '@/lib/model'
 import {draftFromAnswer} from '@/lib/research'
@@ -7,6 +8,8 @@ import type {Story} from './stories'
 // A fresh browser-only notebook per scenario. No production transport, credentials or persistent storage.
 export function makePractice(story:Story):Practice{
  const initial=fixture(story)
+ initial.spaces=[{id:'ms',title:'Multiple sclerosis',description:''},
+  ...initial.items.filter(n=>n.kind==='Open question'&&n.status==='published').map(n=>({id:n.space,title:n.topic,description:''}))]
  let state=initial
  let serial=0
  const ownerIds=new Set(initial.items.filter(n=>n.mine).map(n=>n.id))
@@ -37,16 +40,22 @@ export function makePractice(story:Story):Practice{
   const now=Date.now()
   const key='practice-'+(++serial)
   const parent=state.items.find(n=>n.id===id)
+  if(action==='archive-space'){
+   if(!state.spaces?.some(s=>s.id===id&&s.canArchive))throw Error('You cannot archive this space.')
+   state={...state,spaces:state.spaces.filter(s=>s.id!==id)}
+   return {id:id!}
+  }
   if(id&&parent?.status!=='published')throw Error('This finding is no longer available.')
   if(action==='new-space'){
-   const title=draft.title.trim().replace(/\s+/g,' '),question=draft.question.trim()
-   if(title.length<3||title.length>50||question.length<10||question.length>320||/https?:|@|[<>]/i.test(title+question))throw Error('Check the space name and research question.')
-   if(['multiple sclerosis','ms','sclerosis multiplex','archived space'].includes(title.toLowerCase())||state.items.some(n=>n.kind==='Open question'&&n.status==='published'&&n.topic.toLowerCase()===title.toLowerCase()))throw Error('That space already exists. Try adding a finding there.')
-   return insert({...questionNote(key,null,question,draft.effort||'deep',now,key),kind:'Open question',topic:title,basis:'Starting question'})
+   const {title,description,question,effort}=spaceFields(draft)
+   if(state.spaces?.some(s=>s.title.toLowerCase()===title.toLowerCase()))throw Error('That space already exists.')
+   state={...state,spaces:[...(state.spaces??[]),{id:key,title,description,canArchive:true}]}
+   if(question)insert({...questionNote(key+'-opening',null,question,effort,now,key),topic:'Evidence'})
+   return {id:key}
   }
   if(action==='ask'||action==='publish'){
    if(parent&&parent.space!==space)throw Error('Choose a contribution in this space.')
-   if(space!=='ms'&&!state.items.some(n=>n.id===space&&n.kind==='Open question'&&n.status==='published'))throw Error('This space is archived.')
+   if(!state.spaces?.some(s=>s.id===space))throw Error('This space is archived.')
    if(action==='ask'){
      const question=draft.question.replace(/\s+/g,' ').trim()
      if(question.length<10||question.length>340)throw Error('Use 10–340 characters for your question.')

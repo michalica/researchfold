@@ -43,6 +43,27 @@
       "when": 1798279806728,
       "tag": "0005_cheerful_mesmero",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798380784046,
+      "tag": "0006_foamy_lady_deathstrike",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798382821673,
+      "tag": "0007_web_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798384757449,
+      "tag": "0008_spaces",
+      "breakpoints": true
     }
   ]
 }

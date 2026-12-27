@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {stories,findStory} from '../app/scenarios/stories'
 import {makePractice} from '../app/scenarios/runtime'
-import {directAnswers,evidenceFor,chainFor,normalize,nextWork,spaceLabel} from '../lib/model'
+import {directAnswers,evidenceFor,chainFor,normalize,nextWork} from '../lib/model'
 import {makePrompt,draftFromAnswer,adaptDraft} from '../lib/research'
 import {fixture,protocol} from '../app/scenarios/fixtures'
 import {strFromU8,unzipSync} from 'fflate'
@@ -27,7 +27,7 @@ for(const story of stories){
   if(n.status!=='published'){assert.ok(!n.body&&!n.sources.length);continue}
   for(const id of n.inputs)assert.ok(chainFor(n,rows(sim)).some(x=>x.id===id))
   if(n.question){
-    const prompt=makePrompt(n,rows(sim),n.question,n.space,spaceLabel(n.space,rows(sim)))
+    const prompt=makePrompt(n,rows(sim),n.question,n.space,sim.read().spaces.find(s=>s.id===n.space)?.title||'Archived space')
     assert.ok(prompt.includes(n.question),story.id+' '+n.id)
     normalize(sample(sim,n),true)
   }
@@ -188,8 +188,13 @@ assert.equal(find(own,'exception').body,'')
 const archived=notebook('archived')
 assert.throws(()=>publish(archived,find(archived,'archived-reply')),/archived/)
 const space=own.change({action:'new-space',draft:{title:'Air quality',question:'How much air gets sampled at each station?',effort:'quick'}}).id
-assert.equal(spaceLabel(space,rows(own)),'Air quality')
-assert.equal(find(own,publish(own,find(own,space))).space,space)
+assert.equal(own.read().spaces.find(s=>s.id===space).title,'Air quality')
+assert.equal(find(own,publish(own,rows(own).find(n=>n.space===space))).space,space)
+const blank=own.change({action:'new-space',draft:{title:'Fresh space'}}).id
+assert.ok(own.read().spaces.some(s=>s.id===blank))
+assert.ok(!rows(own).some(n=>n.space===blank))
+const added=own.change({action:'ask',space:blank,id:null,draft:{question:'What is the first question?',effort:'deep'}})
+assert.equal(find(own,added.id).parent,null)
 const zip=unzipSync(vault(rows(own),'https://example.org/scenarios?story=withdraw&at='))
 assert.ok(strFromU8(zip['Researchfold/Start here.md']).includes('Air quality')||strFromU8(zip['Researchfold/Start here.md']).includes('How much air'))
 console.log('PASS | Guest, source repair, local moderation, withdrawal, archive, new space and export.')
@@ -216,11 +221,24 @@ assert.equal(citationKey('https://pubmed.ncbi.nlm.nih.gov/123456/?utm_source=x')
 assert.notEqual(citationKey('https://example.com/p?id=1'),citationKey('https://example.com/p?id=2'))
 console.log('PASS | Graph source deduplication, cross-chain links, synthesis membership, depth, scope and visibility.')
 {
- const {ancestry,branchLayout}=await import('../lib/graph')
+ const {ancestry,branchLayout,treeRoots}=await import('../lib/graph')
  const branch=network(rows(notebook('tree')),'ms')
  const index=new Map(branch.nodes.map(n=>[n.id,n]))
  const ids=ancestry(index,'quick-one').map(n=>n.id)
  assert.deepEqual(ids,['scan','summary','baseline','quick-one'])
+ const forest=branchLayout(branch.nodes)
+ const entries=branch.nodes.filter(n=>n.note)
+ assert.deepEqual(new Set(forest.positions.keys()),new Set(entries.map(n=>n.id)))
+ assert.ok(treeRoots(branch.nodes).length>1)
+ for(const {n,x,y} of forest.positions.values()){
+  const parent=forest.positions.get(n.note.parent)
+  assert.equal(y,parent?parent.y+148:172)
+  assert.ok(x>=105&&x+105<=forest.width)
+ }
+ const partial=branchLayout(branch.nodes.filter(n=>n.id!=='summary'))
+ assert.equal(partial.positions.get('baseline').y,172)
+ assert.equal(partial.positions.size,entries.length-1)
+ console.log('PASS | Global tree includes all chains, partial roots and no citation nodes.')
  const layout=branchLayout(branch.nodes,'scan')
  assert.equal(layout.positions.get('scan').y,24)
  assert.ok(layout.positions.get('summary').y<layout.positions.get('baseline').y)

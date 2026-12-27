@@ -6,7 +6,7 @@ const label=(s:string)=>s.replace(/[\\{}[\]#<>^|`*%$:\r\n]/g,' ').replace(/\s+/g
 const key=(n:Note)=>'Researchfold '+(n.title.replace(/[^A-Za-z0-9 -]/g,' ').replace(/\s+/g,' ').trim().slice(0,68).trim()||'Finding')+' '+n.id
 const link=(n:Note)=>'[['+key(n)+'|'+label(n.title)+']]'
 const list=(arr:Note[])=>arr.map(n=>'- '+link(n)).join('\n')
-export function vault(notes:Note[],origin:string){
+export function vault(notes:Note[],origin:string,space='ms'){
  const visible=notes.filter(n=>n.status==='published')
  const files:Record<string,Uint8Array>={}
  const add=(name:string,text:string)=>{files['Researchfold/'+name+'.md']=strToU8(text+'\n')}
@@ -20,7 +20,7 @@ export function vault(notes:Note[],origin:string){
  'These are unreviewed research notes, including AI-assisted drafts. Check the original studies. Do not use this collection to make a medical decision.',
  '## Starting points',list(roots),'## Open questions',
  questionQueue(visible).map(n=>'- '+link(n)+' · '+questionSize(n.effort)+' · '+effortLabel(n.effort)+' · Answers '+directAnswers(n,visible).length+(isTask(n)?'':' — '+safe(n.question))).join('\n'),
- '[Visit Researchfold]('+origin+'/?space='+(visible[0]?.space||'ms')+')'].join('\n\n'))
+ '[Visit Researchfold]('+origin+'/?space='+(visible[0]?.space||encodeURIComponent(space))+')'].join('\n\n'))
  for(const n of visible){
   const size=entrySize(n,visible)
   const front=['---','title: '+JSON.stringify(n.title),'researchfold_id: '+JSON.stringify(n.id),'published: '+new Date(n.created).toISOString().slice(0,10),'author: '+JSON.stringify(n.alias),'topic: '+JSON.stringify(n.topic),'contribution: '+JSON.stringify(n.kind),'evidence: '+JSON.stringify(n.basis),'ai_assisted: '+n.assisted,'via_mcp: '+n.viaMcp,...(size?['task_size: '+size]:[]),...(n.modelUsed?['reported_model: '+JSON.stringify(n.modelUsed)]:[]),...(n.effortUsed?['reported_effort: '+JSON.stringify(n.effortUsed)]:[]),'question_depth: '+(n.question?n.effort:'null'),...(n.question?['question_size: '+questionSize(n.effort)]:[]),'tags: [researchfold]','---'].join('\n')

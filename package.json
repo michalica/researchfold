@@ -6,7 +6,10 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "stage:check": "npm run build && node scripts/stage.mjs check",
     "setup:local": "node scripts/local.mjs setup",
+    "backup:local": "node scripts/recovery.mjs backup",
+    "restore:local": "node scripts/recovery.mjs restore",
     "test": "node scripts/local.mjs test",
     "install:ci": "node scripts/install-ci.mjs",
     "dev": "node scripts/run-framework.mjs dev",
