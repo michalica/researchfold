@@ -3,11 +3,14 @@ import {mailbox} from "./mail-policy"
 // Google's fixed HTTPS endpoint. No user-provided URL or key is trusted.
 type SigningKey = JsonWebKey & {kid:string,alg:string}
 let cache:{keys:SigningKey[],until:number}|undefined
+export class GoogleKeysUnavailable extends Error {}
 async function googleKeys(){
  if(cache&&cache.until>Date.now())return cache.keys
- const r=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error'})
+ // workerd supports manual and follow. Never follow a redirect for signing keys.
+ const r=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'manual',signal:AbortSignal.timeout(10000)})
  if(!r.ok)throw new Error('Google verification unavailable')
  const {keys}=await r.json() as {keys:SigningKey[]}
+ if(!Array.isArray(keys)||!keys.length)throw new Error('Empty Google key set')
  const seconds=Math.min(21600,Number(r.headers.get('cache-control')?.match(/max-age=(\d+)/i)?.[1]||0))
  cache={keys,until:Date.now()+seconds*1000}
  return keys
@@ -27,7 +30,8 @@ export async function googleIdentity(token:string,client:string){
   if(p.length!==3)return null
   const header=decode(p[0])
   if(header.alg!=='RS256'||typeof header.kid!=='string'||header.crit)return null
-  const jwk=(await googleKeys()).find(k=>k.kid===header.kid&&k.alg==='RS256'&&k.use==='sig'&&k.kty==='RSA')
+  const keys=await googleKeys().catch(()=>{throw new GoogleKeysUnavailable()})
+  const jwk=keys.find(k=>k.kid===header.kid&&k.alg==='RS256'&&k.use==='sig'&&k.kty==='RSA')
   if(!jwk)return null
   const alg={name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'}
   const key=await crypto.subtle.importKey('jwk',jwk,alg,false,['verify'])
@@ -40,5 +44,8 @@ export async function googleIdentity(token:string,client:string){
      typeof v.sub!=='string'||!v.sub||v.sub.length>255)return null
   // Do not link identities by email or grant Google accounts moderation rights.
   return {uid:'google:'+v.sub,admin:false}
- }catch{return null}
+ }catch(error){
+  if(error instanceof GoogleKeysUnavailable)throw error
+  return null
+ }
 }

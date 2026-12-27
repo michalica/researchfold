@@ -1,3 +1,5 @@
+import {execFileSync} from 'node:child_process'
+import {writeFileSync} from 'node:fs'
 import {build} from 'esbuild'
 import assert from 'node:assert/strict'
 const output='.sites-runtime/routes.mjs'
@@ -19,3 +21,12 @@ for(const name of ['list_questions','read_branch','research_prompt','prepare_dra
  assert.equal(response.status,401)
 }
 console.log('PASS | Standalone routes ignore untrusted Sites identity headers for web writes and MCP calls.')
+
+await build({entryPoints:['tests/google-worker.mjs'],bundle:true,format:'esm',outfile:'.sites-runtime/google-worker.js'})
+writeFileSync('.sites-runtime/google-worker.capnp',`using Workerd = import "/workerd/workerd.capnp";
+const config :Workerd.Config = (services = [(name = "google", worker = (
+  modules = [(name = "index.js", esModule = embed "google-worker.js")],
+  compatibilityDate = "2026-05-15", compatibilityFlags = ["nodejs_compat"]
+))]);`)
+execFileSync('node_modules/.bin/workerd',['test','.sites-runtime/google-worker.capnp'],{stdio:'inherit'})
+console.log('PASS | Google key request, rejected redirect and valid sign-in credential in workerd.')

@@ -1,5 +1,5 @@
 import {mailbox} from './mail-policy'
-import {googleIdentity} from './google'
+import {googleIdentity,GoogleKeysUnavailable} from './google'
 
 type Settings={
  LOGIN_ORIGIN?:string
@@ -102,7 +102,13 @@ export async function webLogin(req:Request,db:D1Database,config:Settings,platfor
  if(platformUser||await sessionIdentity(db,req.headers))return reply(409,'Sign out before switching accounts.')
  const now=Date.now(),token=random(),digest=await hash(token)
  if(input?.action==='google'){
-  const user=typeof input.token==='string'?await googleIdentity(input.token,config.GOOGLE_CLIENT_ID||''):null
+  let user
+  try{
+   user=typeof input.token==='string'?await googleIdentity(input.token,config.GOOGLE_CLIENT_ID||''):null
+  }catch(error){
+   if(error instanceof GoogleKeysUnavailable)return reply(503,'Google verification is temporarily unavailable.')
+   throw error
+  }
   if(!user)return reply(401,'Use a verified Google account with a permanent email address.')
   await db.batch([db.prepare('DELETE FROM login_sessions WHERE expires<=?').bind(now),
    db.prepare('INSERT INTO login_sessions(digest,uid,expires) VALUES(?,?,?)').bind(digest,user.uid,now+lifetime)])
