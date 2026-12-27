@@ -12,7 +12,7 @@ async function handlePOST(req:Request){
  if(raw.length>55000)return new Response(null,{status:413})
  let msg:unknown
  try{msg=JSON.parse(raw)}catch{return Response.json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},{status:400,headers})}
- // Keep tool calls closed until a verified OAuth token supplies the account.
+ // Only the dedicated MCP Worker handles OAuth. Website headers cannot authorize tools.
  return mcpResponse({db:db(),who:null,origin},msg)
 }
 

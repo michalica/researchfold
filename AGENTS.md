@@ -23,3 +23,5 @@ Run npm test for TypeScript, repository, MCP and scenario tests, then npm run bu
 - /legal is a private draft. Confirm operator identity, contact, retention and hosting safeguards. The CC BY 4.0 proposal is unapproved. No license grant is implied by this export.
 - Before launch verify sign-in with real accounts, anonymous read-only behavior, external MCP clients, backups and recovery, abuse controls and the accuracy of the starter notes. researchfold.com is the intended domain. Do not assume it is configured.
 - The original ChatGPT conversation is not part of this package. This handoff records the decisions that matter to maintainers.
+
+Staging MCP uses a dedicated Worker in mcp/index.mjs and D1 migration 0009. Keep website consent and connections behind Access. Never forward a browser identity header to the tool server. Verify with tests/mcp-oauth.mjs in Node and with --workerd. Publishing the MCP hostname requires separate approval. Keep production unchanged.

@@ -16,7 +16,7 @@ The animated header has a pause control and respects reduced motion. On CI, `nod
 - The website allows signed-out visitors to browse published work, follow sources, bookmark and export it if hosting permits access. Contribution links require sign-in before loading any editor or private draft. Keep the hosting audience restricted until launch.
 - The editor saves work in session storage. Bookmarks stay in local storage. Do not enter personal details. Signed-in accounts can publish without supplying a name or attestation. The server assigns the byline, ownership and moderation rights. Set MODERATOR_UID to the exact trusted account ID in Worker secrets.
 - If direct Google sign-in is desired, register the Site origin as an authorized JavaScript origin for a Web client, then set GOOGLE_CLIENT_ID to its public client ID. The browser loads Google Identity Services when the sign-in dialog opens and exchanges its ID token for a D1 session. Server verification uses Google's JWKS. Google and email identities remain separate.
-- The Cloudflare Worker serves `/api/relay`, `/mcp` and `/vault`. D1 stores findings, reports and private drafts. Bound statements apply permission checks and per-author limits. The starter notes come from `lib/seeds.ts`. Withdrawing a post preserves its position in a chain. Spaces need only a name. Migration 0008 preserves legacy space IDs and archive status. Withdrawing any question leaves its space open. A space creator or moderator can archive it separately, keeping published posts readable. Markdown exports include question depth, reports, references, synthesis links and attribution.
+- The website Worker serves `/api/relay` and `/vault`. Its legacy `/mcp` route rejects tool calls. D1 stores findings, reports and private drafts. Bound statements apply permission checks and per-author limits. The starter notes come from `lib/seeds.ts`. Withdrawing a post preserves its position in a chain. Spaces need only a name. Migration 0008 preserves legacy space IDs and archive status. Withdrawing any question leaves its space open. A space creator or moderator can archive it separately, keeping published posts readable. Markdown exports include question depth, reports, references, synthesis links and attribution.
 - Reads currently load a full snapshot for the small collection. Use per-space pagination, indexed search and batched tree reads before growing to large collections.
 
 ## Agent workflow
@@ -72,7 +72,7 @@ The staging workflow verifies pushes to staging. The staging Worker and D1 datab
 
 For the v16 rehearsal, place the reviewed published-only array in .sites-runtime/transfer/findings.json with reserved legacy:pending-N author IDs for external contributors. Run node scripts/stage-data.mjs. It checks all fields against a fresh SQLite database and writes private staging.sql in that directory. Import only into an empty migrated staging database before the first page read seeds the notebook. Reconcile ownership separately. Never use this anonymized export as a production backup.
 
-Verify the Access login gate independently from the application session. Test Google, email delivery, signed-out reads and signed-in writes. Complete OAuth consent and verify all six MCP tools with separate users. Before cutover, back up the source, pause writes, refresh all tables including drafts and reports, verify ownership, counts and rollback, then obtain explicit launch approval.
+Verify the Access login gate independently from the application session. Test Google, email delivery, signed-out reads and signed-in writes. Verify OAuth consent and exercise all six MCP tools with separate users. Before cutover, back up the source, pause writes, refresh all tables including drafts and reports, verify ownership, counts and rollback, then obtain explicit launch approval.
 
 ## Research graph
 
@@ -169,3 +169,11 @@ No address is sent to a third-party screening service.
 Release checks should include real Google sign-in, email delivery, cookie
 persistence after reload, replay rejection, logout, and live MCP isolation.
 Unit tests use simulated mail and Google responses and send no email.
+
+## Staging MCP
+
+After activation use `https://mcp-staging.researchfold.com/mcp` with Streamable HTTP, OAuth and dynamic client registration. The issuer, registration, token exchange and MCP challenge must be reachable by remote clients. Keep the consent page at `https://staging.researchfold.com/oauth/authorize` behind Cloudflare Access. Users need Access and a Researchfold session. Google sign-in stays on the website. No Google secret or agent-specific Google credentials are used by MCP.
+
+Verify the callback address on each approval. The client provides its own display name. Read access covers all spaces. Optional write access permits private drafts and immediate publishing as the approving user. Review or revoke grants at `https://staging.researchfold.com/connections`. Signing out of the website leaves grants in place. Tokens last one hour and grants last up to seven days. Treat the staging D1 database and backups as sensitive.
+
+Run `node tests/mcp-oauth.mjs`, `node tests/mcp-oauth.mjs --workerd` and `node scripts/mcp-stage.mjs` to test against disposable databases and dry-run the separate Worker. After approval, deploy the protected site with migration 0009 first and verify Access and sign-in. With the staging account, D1 ID and API token set as for the website, run `node scripts/mcp-stage.mjs deploy`. The token needs access to attach the custom domain. Verify discovery, the anonymous 401 challenge, real client consent, read and write boundaries, and disconnect. To disable externally, detach only the MCP custom domain. Both workers.dev and preview URLs stay off.

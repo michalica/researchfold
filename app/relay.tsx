@@ -144,7 +144,10 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  useEffect(()=>{
   if(!practice)try{const b=JSON.parse(localStorage.getItem('relay:saved')||'[]');if(Array.isArray(b))setSaved(b)}catch{}
   const pop=()=>{setLoginOpen(false);setUrl(location.pathname+location.search);setMenu(false);setProfile(false);setModal('');setLimit(6)}
-  if(!practice)pop()
+  if(!practice){
+   pop()
+   if(location.hash==='#login'&&!data.member)setLoginOpen(true)
+  }
   const refocus=()=>{if(document.visibilityState==='visible')void currentRefresh.current()}
   const keys=(e:KeyboardEvent)=>{
    if(e.key==='Escape'){setProfile(false);setMenu(false)}
@@ -269,14 +272,14 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  const links=tabs.map(([v,label])=><button key={v} onClick={()=>go(v)} className={(view===v||v==='explore'&&view==='questions')&&!fid?'active':''}>{label}</button>)
  const auth=data.member?<div className="user">
   <button className="bare" aria-expanded={profile} aria-label="Account" onClick={()=>setProfile(!profile)}><UserRound size={20}/><ChevronDown size={14}/></button>
-  {profile&&<div className="popover"><button onClick={()=>go('mine')}><PenLine/>My findings</button>{data.admin&&<button onClick={()=>go('moderation')}><Shield/>Reports ({flags.size})</button>}<a target="_top" href={signOut}><LogOut/>Sign out</a></div>}
+  {profile&&<div className="popover"><button onClick={()=>go('mine')}><PenLine/>My findings</button>{data.admin&&<button onClick={()=>go('moderation')}><Shield/>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a target="_top" href={signOut}><LogOut/>Sign out</a></div>}
  </div>:<a className="sign" href={logIn} target="_top">Sign in</a>
  return <div style={{display:'contents'}} onClick={authLink}>
  <header><div className="wrap header">{brand}<SpacePicker spaces={Array.from(rooms.values())} value={space} change={switchSpace}/><nav>{links}</nav>
  <div className="right"><button className={'bare savelink '+(view==='saved'?'active':'')} aria-label="Saved findings" onClick={()=>go('saved')}><Bookmark size={19}/><span>Saved</span></button>{auth}
  {!incomplete&&data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Add an answer':'Help answer'):'Ask follow-up'}</button>}
  <button className="bare mobmenu" aria-label="Menu" aria-expanded={menu} onClick={()=>{setMenu(!menu);setProfile(false)}}>{menu?<X/>:<Menu/>}</button></div>
- </div>{menu&&<div className="mobilelinks">{links}<button onClick={()=>go('saved')}>Saved findings</button>{data.member?<><button onClick={()=>go('mine')}>My findings</button>{data.admin&&<button onClick={()=>go('moderation')}>Reports ({flags.size})</button>}<a href={signOut} target="_top">Sign out</a></>:<a href={logIn} target="_top">Sign in</a>}</div>}</header>
+ </div>{menu&&<div className="mobilelinks">{links}<button onClick={()=>go('saved')}>Saved findings</button>{data.member?<><button onClick={()=>go('mine')}>My findings</button>{data.admin&&<button onClick={()=>go('moderation')}>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a href={signOut} target="_top">Sign out</a></>:<a href={logIn} target="_top">Sign in</a>}</div>}</header>
  {front&&<section className={'hero'+(!space?' global-hero':' generic')}><div className="wrap">
  <ResearchRibbon/>
  {!space?<h1>Research, <i>connected.</i></h1>:<h1>{subject}</h1>}

@@ -69,3 +69,12 @@ export const spaces=sqliteTable('spaces',{
  created:integer('created').notNull(),
  archived:integer('archived').notNull().default(0)
 },t=>[index('spaces_by_owner').on(t.ownerId,t.created)])
+
+// Expiring records owned by Cloudflare's OAuth provider, isolated from site sessions.
+export const mcpOAuth = sqliteTable('mcp_oauth',{
+ key:text('key').primaryKey(),
+ value:text('value').notNull(),
+ metadata:text('metadata'),
+ expires:integer('expires').notNull(),
+ version:text('version').notNull()
+},t=>[index('mcp_oauth_expiry').on(t.expires)])
