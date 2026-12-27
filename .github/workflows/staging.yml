@@ -23,7 +23,7 @@ jobs:
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && (vars.ENABLE_CF_STAGING == 'true' || (github.event_name == 'push' && github.event.before == 'ede1324ac5681a3b7c06c88b881c0e38a41afa06' && github.run_attempt == 1))
+    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true'
     environment: staging
     runs-on: ubuntu-latest
     steps:
