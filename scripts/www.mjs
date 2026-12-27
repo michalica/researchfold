@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import worker from '../worker/www.mjs'
 const hostname='www.researchfold.com',zone='researchfold.com',service='researchfold-www'
 const probe='/research?source=www&check=1'
@@ -31,14 +30,18 @@ const apex=await fetch('https://'+zone+'/',options())
 assert(apex.status<500&&new URL(apex.headers.get('location')||'/',apex.url).hostname!==hostname)
 if(process.env.INSTALL==='true'&&!await lookup()){
  const resource=base+'scripts/'+service
- assert(!(await api(base+'scripts')).some(s=>s.id===service),'Refusing to overwrite an existing Worker')
- const form=new FormData()
- form.set('metadata',JSON.stringify({main_module:'www.mjs',compatibility_date:'2026-05-15',bindings:[]}))
- form.set('www.mjs',new Blob([readFileSync('worker/www.mjs')],{type:'application/javascript+module'}),'www.mjs')
- await api(resource,'PUT',form)
- await api(resource+'/subdomain','POST',{enabled:false,previews_enabled:false})
- console.log('Deployed www redirect Worker')
- await api(base+'domains','PUT',{hostname,service,zone_name:zone,enabled:true,previews_enabled:false})
+ const sub=await api(resource+'/subdomain')
+ assert(!sub.enabled&&!sub.previews_enabled)
+ const origins=[{hostname,zone_name:zone,enabled:true,previews_enabled:false}]
+ const changes=await api(resource+'/domains/changeset?replace_state=true','POST',origins)
+ assert(!changes.updated.some(item=>item.modified)&&!changes.removed?.length)
+ assert(changes.conflicting.every(item=>item.hostname===hostname))
+ assert((changes.added||[]).every(item=>item.hostname===hostname))
+ console.log('WWW changes checked',changes.conflicting.length)
+ await api(resource+'/domains/records','PUT',{
+  origins,override_scope:false,override_existing_origin:false,override_existing_dns_record:true
+ })
+ await new Promise(resolve=>setTimeout(resolve,3000))
  console.log('Attached www hostname')
 }
 assert.equal((await lookup())?.service,service)
