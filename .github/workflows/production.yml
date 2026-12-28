@@ -60,7 +60,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   refresh:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_private && !inputs.create_empty_environment) || (github.event_name == 'push' && github.event.before == '7ede9054c70413ce3df448d9871fb69a5944b7c6' && github.run_attempt == 1))
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.refresh_private && !inputs.create_empty_environment
     runs-on: ubuntu-latest
     environment: production
     env:

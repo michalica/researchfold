@@ -45,6 +45,6 @@ export async function promote(source,target){
  assert(same(data,await read(source)),'Staging changed during transfer')
  const users=new Set([...data.spaces.map(s=>s.owner_id),...data.findings.map(f=>f.author_id)].filter(Boolean))
  const published=data.findings.filter(f=>f.status==='published')
- return {spaces:spaces.size,records:parents.size,published:published.length,questions:published.filter(f=>f.kind==='Open question').length,
+ return {spaces:spaces.size,records:parents.size,published:published.length,questions:published.filter(f=>f.kind==='Open question'||f.kind==='Question').length,
   emailIdentities:[...users].filter(id=>id.startsWith('email:')).length,otherIdentities:[...users].filter(id=>!id.startsWith('email:')&&!id.startsWith('google:')&&id!=='relay:original').length}
 }

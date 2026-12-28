@@ -9,9 +9,11 @@ function database(){
 }
 const source=database(),target=database()
 await source("INSERT INTO spaces(id,title,created,owner_id) VALUES('a','Sample',1,'email:demo')")
-await source("INSERT INTO findings(id,space,parent,author_id,alias,topic,kind,title,body,limitation,question,sources,created) VALUES('x','a',NULL,'google:demo','alias','topic','Open question','Title','text','','?','[]',1),('y','a','x','google:demo','alias','topic','Finding','Answer','sample','','','[]',2)")
+await source("INSERT INTO findings(id,space,parent,author_id,alias,topic,kind,title,body,limitation,question,sources,created) VALUES('x','a',NULL,'google:demo','alias','topic','Question','Title','text','','?','[]',1),('y','a','x','google:demo','alias','topic','Finding','Answer','sample','','','[]',2)")
 await source("INSERT INTO reports VALUES('y','id','reason',1)")
-assert.equal((await promote(source,target)).records,2)
+const result=await promote(source,target)
+assert.equal(result.records,2)
+assert.equal(result.questions,1)
 assert.equal((await promote(source,target)).emailIdentities,1)
 assert.equal((await target('SELECT * FROM reports')).length,0)
 await target("UPDATE findings SET title='different' WHERE id='y'")
