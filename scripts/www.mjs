@@ -30,24 +30,6 @@ assert((await api(base+'domains?hostname='+zone)).some(d=>d.hostname===zone&&d.s
 const apex=await fetch('https://'+zone+'/',options())
 console.log('Apex HTTPS status',apex.status)
 assert(apex.status===200&&apex.headers.get('cross-origin-opener-policy')==='same-origin-allow-popups')
-if(process.env.INSTALL==='true'&&!await lookup()){
- const resource=base+'scripts/'+service
- const sub=await api(resource+'/subdomain')
- assert(!sub.enabled&&!sub.previews_enabled)
- for(let attempt=0;;attempt++){
- try{
-  await api(base+'domains','PUT',{hostname,service,zone_name:zone,enabled:true,previews_enabled:false})
-  break
- }catch(error){
-  if(!error.message.includes('code 100117 '))throw error
-  if(attempt>=20)throw error
-  if(!attempt)console.log('WWW waiting for Websupport records to clear')
-  await new Promise(resolve=>setTimeout(resolve,10000))
- }
- }
- await new Promise(resolve=>setTimeout(resolve,3000))
- console.log('Attached www hostname')
-}
 assert.equal((await lookup())?.service,service)
 for(const scheme of ['https','http']){
  for(let attempt=0;attempt<8;attempt++){
