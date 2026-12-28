@@ -26,8 +26,10 @@ const accounts=await api('accounts?per_page=2')
 assert.equal(accounts.length,1)
 const base='accounts/'+accounts[0].id+'/workers/'
 const lookup=async()=> (await api(base+'domains?hostname='+hostname)).find(d=>d.hostname===hostname)
+assert((await api(base+'domains?hostname='+zone)).some(d=>d.hostname===zone&&d.service==='researchfold-production'))
 const apex=await fetch('https://'+zone+'/',options())
-assert(apex.status<500&&new URL(apex.headers.get('location')||'/',apex.url).hostname!==hostname)
+console.log('Apex HTTPS status',apex.status)
+assert(apex.status===200&&apex.headers.get('cross-origin-opener-policy')==='same-origin-allow-popups')
 if(process.env.INSTALL==='true'&&!await lookup()){
  const resource=base+'scripts/'+service
  const sub=await api(resource+'/subdomain')
@@ -37,7 +39,7 @@ if(process.env.INSTALL==='true'&&!await lookup()){
  }catch(error){
   if(!error.message.includes('code 100117 '))throw error
   console.log('::warning::WWW is still blocked by legacy DNS records. No hostname change made.')
-  process.exit(0)
+  process.exit(1)
  }
  await new Promise(resolve=>setTimeout(resolve,3000))
  console.log('Attached www hostname')

@@ -1,7 +1,7 @@
 name: Researchfold web routing
 on:
   push:
-    branches: [codex/cloudflare-staging]
+    branches: [staging]
     paths: [.github/workflows/www.yml, scripts/www.mjs, worker/www.mjs]
   workflow_dispatch:
 permissions:
@@ -9,12 +9,12 @@ permissions:
 jobs:
   routing:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/codex/cloudflare-staging'
+    if: github.ref == 'refs/heads/staging'
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: node scripts/www.mjs
         env:
-          INSTALL: ${{ github.event_name == 'push' && github.event.before == '90fc273dade2270877626cb081c77324a1688117' }}
+          INSTALL: ${{ github.event_name == 'push' && github.event.before == '7bfe9aad905cdd7f490e844fce9fb7a6a95fb5a7' && github.run_attempt == 1 }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
