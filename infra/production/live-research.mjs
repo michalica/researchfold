@@ -3,7 +3,7 @@ import {readdirSync} from 'node:fs'
 import {syncMcp} from './research.mjs'
 const token=process.env.CLOUDFLARE_API_TOKEN
 const mode=process.argv[2]
-assert(token&&['inspect','copy'].includes(mode))
+assert(token&&mode==='inspect')
 async function api(path,body){
  const res=await fetch('https://api.cloudflare.com/client/v4/'+path,{
   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(30000),
@@ -36,10 +36,4 @@ async function database(target){
 }
 const stage=await database('staging'),prod=await database('production')
 assert(stage.id!==prod.id)
-const expected={staging:20,production:19,missing:1,agent:1,dependencies:0,newSpaces:0,reports:0,questions:0,syntheses:0,emailOwned:0}
-console.log('Research summary',JSON.stringify(await syncMcp(stage.query,prod.query,mode==='copy'?expected:null)))
-if(mode==='copy'){
- const after=await syncMcp(stage.query,prod.query)
- assert.equal(after.agent,0)
- console.log('Verified no missing published MCP records')
-}
+console.log('Research summary',JSON.stringify(await syncMcp(stage.query,prod.query)))

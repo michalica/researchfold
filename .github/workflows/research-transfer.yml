@@ -23,7 +23,3 @@ jobs:
       - run: node infra/production/live-research.mjs inspect
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - if: github.event_name == 'push' && github.event.before == 'f95373ad523cfde94595c58170af70f9db5e126c' && github.run_attempt == 1
-        run: node infra/production/live-research.mjs copy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
