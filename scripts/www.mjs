@@ -34,12 +34,16 @@ if(process.env.INSTALL==='true'&&!await lookup()){
  const resource=base+'scripts/'+service
  const sub=await api(resource+'/subdomain')
  assert(!sub.enabled&&!sub.previews_enabled)
+ for(let attempt=0;;attempt++){
  try{
   await api(base+'domains','PUT',{hostname,service,zone_name:zone,enabled:true,previews_enabled:false})
+  break
  }catch(error){
   if(!error.message.includes('code 100117 '))throw error
-  console.log('::warning::WWW is still blocked by legacy DNS records. No hostname change made.')
-  process.exit(1)
+  if(attempt>=20)throw error
+  if(!attempt)console.log('WWW waiting for Websupport records to clear')
+  await new Promise(resolve=>setTimeout(resolve,10000))
+ }
  }
  await new Promise(resolve=>setTimeout(resolve,3000))
  console.log('Attached www hostname')
