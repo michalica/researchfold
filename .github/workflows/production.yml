@@ -4,6 +4,11 @@ on:
     branches: [staging]
     paths: ['.github/workflows/production.yml', 'infra/production/**', 'scripts/production.mjs']
   workflow_dispatch:
+    inputs:
+      create_empty_environment:
+        description: Create an empty, unrouted production environment only if none exists
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: researchfold-production
@@ -24,7 +29,7 @@ jobs:
       - run: node scripts/production.mjs
   bootstrap:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && github.event_name == 'push' && github.event.before == 'ab954b75589a564b6e8303f611a4e8234dfdf4ec' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.create_empty_environment
     runs-on: ubuntu-latest
     environment: production
     steps:
