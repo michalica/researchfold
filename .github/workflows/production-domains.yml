@@ -47,16 +47,11 @@ jobs:
               grep -Eio 'Edge IP Restricted|Error 1034|Researchfold' "$RUNNER_TEMP/rf-body" | sort -u || true
             done
           done
-      - name: Compare current DNS with the previous website addresses
+      - name: Check website addresses and HTTPS hints across public resolvers
         run: |
           for type in A AAAA HTTPS; do
             for resolver in dns.google/resolve cloudflare-dns.com/dns-query; do
               echo "Resolver $resolver $type"
               curl -fsS --max-time 10 -H 'Accept: application/dns-json' "https://$resolver?name=researchfold.com&type=$type" | jq -c '[.Answer[]?|{data,TTL}]' || true
             done
-          done
-          for ip in 104.21.83.61 172.67.214.245 162.159.143.30 172.66.3.26; do
-            echo "Routing $ip"
-            curl --resolve "researchfold.com:443:$ip" -sS --max-time 10 -o "$RUNNER_TEMP/check" -w 'Result %{response_code} %{remote_ip}\n' https://researchfold.com/ || continue
-            grep -Eio 'Edge IP Restricted|Error 1034|Researchfold' "$RUNNER_TEMP/check" | sort -u || true
           done
