@@ -7,10 +7,10 @@ const targets=[['mcp.'+zone,'researchfold-mcp-production'],[zone,'researchfold-p
 const token=process.env.CLOUDFLARE_API_TOKEN
 const apply=process.argv[2]==='attach'
 assert(token)
-async function api(path,body,method='PUT'){
+async function api(path,body){
  const res=await fetch('https://api.cloudflare.com/client/v4/'+path,{
   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-  redirect:'error',signal:AbortSignal.timeout(25000),...(body?{method,body:JSON.stringify(body)}:{})
+  redirect:'error',signal:AbortSignal.timeout(25000),...(body?{method:'PUT',body:JSON.stringify(body)}:{})
  })
  const data=await res.json()
  assert(res.ok&&data.success,'Cloudflare '+res.status+' code '+data.errors?.[0]?.code)
@@ -45,22 +45,16 @@ for(const [hostname,service] of targets){
 for(const [hostname,service] of targets){
  if(apply&&!await lookup(hostname)){
   const origin={hostname,zone_name:zone,enabled:true,previews_enabled:false}
-  if(hostname===zone){
+  for(let attempt=0;;attempt++){
    try{
-    await workers('domains',{...origin,service,override_existing_dns_record:true})
-   }catch(e){
-    if(!e.message.includes('code 100117'))throw e
-    const {zone_id}=await lookup('staging.'+zone)
-    assert(/^[a-f0-9]{32}$/.test(zone_id))
-    const path='zones/'+zone_id+'/dns_records'
-    const records=await api(path+'?type=A&name='+zone)
-    const expected=['162.159.143.30','172.66.3.26']
-    assert(records.length===2&&records.every(r=>r.type==='A'&&r.name===zone&&expected.includes(r.content)))
-    await api(path+'/batch',{deletes:records.map(({id})=>({id}))},'POST')
-    console.log('Removed the two former Sites A records')
     await workers('domains',{...origin,service})
+    break
+   }catch(e){
+    if(hostname!==zone||!e.message.includes('code 100117')||attempt>=24)throw e
+    if(!attempt)console.log('Waiting for removal of existing apex records')
+    await wait(10000)
    }
-  }else await workers('domains',{...origin,service})
+  }
  }
  const d=await lookup(hostname)
  assert(d?.service===service&&d.enabled!==false&&!d.previews_enabled,'Check attachment '+hostname)

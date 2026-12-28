@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node scripts/production-domains.mjs ${{ github.event_name == 'push' && github.event.before == '341182d1b5a0440de6861a8cc2ca5a92f1c83658' && github.run_attempt == 1 && 'attach' || 'check' }}
+      - run: node scripts/production-domains.mjs ${{ github.event_name == 'push' && github.event.before == 'f3a2ff83ca1405615a659b50c4c4c2ce7f204446' && github.run_attempt == 1 && 'attach' || 'check' }}
         env:
           RF_TARGET: production
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
