@@ -37,9 +37,20 @@ export function questionQueue(items:Note[],effort='all',context=items){
  return items.filter(n=>n.status==='published'&&n.question&&(effort==='all'||n.effort===effort))
   .sort((a,b)=>(a.card?.answers??counts.get(a.id)??0)-(b.card?.answers??counts.get(b.id)??0))
 }
-export type Note={requiredTools?:ResearchTool[],toolsUsed?:ResearchTool[],hasReport?:boolean,card?:{chain:number,answers:number,links:number,inputs:number,quick:number},modelUsed?:string,effortUsed?:string,viaMcp:boolean,effort:Effort,report:string,inputs:string[],space:string,basis:string,assisted:boolean,id:string,parent:string|null,title:string,topic:string,kind:string,alias:string,created:number,body:string,limitation:string,question:string,sources:Source[],original:boolean,mine:boolean,status:string}
+export const plainFields=[
+ ['plainAim','What was the research asking?','Explain the question and who or what was studied.'],
+ ['plainMethod','How was it investigated?','Walk through the comparison and explain technical terms.'],
+ ['plainResult','What did we learn?','Describe the result in everyday words.'],
+ ['plainWhy','Why does it matter?','Explain what this helps someone understand.'],
+ ['plainConfidence','How reliable is this result?','Explain which evidence supports the result and which assumptions affect it.'],
+ ['plainLimits','What is still uncertain?','Explain what the evidence cannot tell us.']
+] as const
+export const plainMax=500
+type Plain=Partial<Record<typeof plainFields[number][0],string>>
+export const hasPlain=(n:Plain)=>plainFields.some(([key])=>!!n[key]?.trim())
+export type Note=Plain&{requiredTools?:ResearchTool[],toolsUsed?:ResearchTool[],hasReport?:boolean,card?:{chain:number,answers:number,links:number,inputs:number,quick:number},modelUsed?:string,effortUsed?:string,viaMcp:boolean,effort:Effort,report:string,inputs:string[],space:string,basis:string,assisted:boolean,id:string,parent:string|null,title:string,topic:string,kind:string,alias:string,created:number,body:string,limitation:string,question:string,sources:Source[],original:boolean,mine:boolean,status:string}
 export type Snapshot={recommendations?:import('./recommendations').Recommendation[],spaces?:Space[],webSession?:boolean,readKey?:string,scope?:string,feed?:string[],cursor?:string,items:Note[], member:boolean,admin:boolean,flags:{entry:string,reason:string}[]}
-export type Draft={requiredTools?:ResearchTool[],toolsUsed?:ResearchTool[],modelUsed?:string,effortUsed?:string,effort?:Effort,report?:string,inputs?:string[],basis:string,assisted:boolean,title:string,topic:string,kind:string,body:string,limitation:string,question:string,sources:string[]}
+export type Draft=Plain&{requiredTools?:ResearchTool[],toolsUsed?:ResearchTool[],modelUsed?:string,effortUsed?:string,effort?:Effort,report?:string,inputs?:string[],basis:string,assisted:boolean,title:string,topic:string,kind:string,body:string,limitation:string,question:string,sources:string[]}
 export const neat=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
 export function makeSource(raw:string):Source {
   const clean=raw.trim().replace(/^doi:\s*/i,'').replace(/^pmid:\s*/i,'')
@@ -71,6 +82,17 @@ export function normalize(raw:Draft,follow:boolean) {
  if(!Array.isArray(inputs)||inputs.length>12||inputs.some(i=>typeof i!=='string'||!/^[a-z0-9-]{1,60}$/.test(i))||new Set(inputs).size!==inputs.length||(synthesis&&inputs.length<2))throw new Error('Select 2–12 different contributions to synthesize.')
  const body=read('body',quick?2:40,quick?1500:5000,quick?'Answer':'Finding')
  const title=quick&&!raw.title?.trim()?body.replace(/\s+/g,' ').slice(0,90):read('title',quick?2:8,140,'Title').replace(/\s+/g,' ')
+ const plainAim=read('plainAim',0,plainMax,'Plain English aim')
+ const plainMethod=read('plainMethod',0,plainMax,'Plain English method')
+ const plainConfidence=read('plainConfidence',0,plainMax,'Plain English reliability')
+ const plainResult=read('plainResult',0,plainMax,'Plain English result')
+ const plainWhy=read('plainWhy',0,plainMax,'Plain English relevance')
+ const plainLimits=read('plainLimits',0,plainMax,'Plain English uncertainty')
+ for(const text of [plainAim,plainMethod,plainConfidence,plainResult,plainWhy,plainLimits]){
+  for(const [,index] of text.matchAll(/\[(\d+)\]/g)){
+   if(+index<1||+index>sources.length)throw new Error('Check the numbered sources in Plain English.')
+  }
+ }
  const report=read('report',0,maxReport,'Research report')
  const limitation=read('limitation',quick?0:12,850,'Limitations')
  const question=read('question',raw.question?.trim()?10:0,340,'Question')
@@ -78,7 +100,7 @@ export function normalize(raw:Draft,follow:boolean) {
  if(raw.modelUsed&&(typeof raw.modelUsed!=='string'||(raw.modelUsed.trim()&&!modelUsed)))throw new Error('Enter just the AI model name or leave it blank.')
  if(raw.effortUsed&&(typeof raw.effortUsed!=='string'||(raw.effortUsed.trim()&&!effortUsed)))throw new Error('Choose a listed AI effort or leave it blank.')
  const requiredTools=question?toolList(raw.requiredTools):[],toolsUsed=toolList(raw.toolsUsed)
- return {requiredTools,toolsUsed,modelUsed,effortUsed,assisted:!!toolsUsed.length||raw.assisted===true||!!modelUsed||!!effortUsed,basis:raw.basis,topic:raw.topic,kind:raw.kind,title,body,limitation,question,sources,report,inputs,effort:raw.effort==='quick'?'quick':'deep'}
+ return {plainAim,plainMethod,plainConfidence,plainResult,plainWhy,plainLimits,requiredTools,toolsUsed,modelUsed,effortUsed,assisted:!!toolsUsed.length||raw.assisted===true||!!modelUsed||!!effortUsed,basis:raw.basis,topic:raw.topic,kind:raw.kind,title,body,limitation,question,sources,report,inputs,effort:raw.effort==='quick'?'quick':'deep'}
 }
 export function rootOf(note:Note,byId:Map<string,Note>){
  const seen=new Set<string>()

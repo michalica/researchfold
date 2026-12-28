@@ -27,7 +27,7 @@ if(process.argv[2]==='test'){
   console.log('Using the 12 starter entries only.');process.exit(0)
  }
  const rows=JSON.parse(readFileSync(file,'utf8'))
- const keys='id parent alias topic kind title body limitation question sources created status basis assisted space effort report inputs via_mcp model_used effort_used'.split(' ')
+ const keys='id parent alias topic kind title body limitation question sources created status basis assisted space effort report inputs via_mcp model_used effort_used plain_aim plain_method plain_confidence plain_result plain_why plain_limits'.split(' ')
  const quote=v=>{
   if(v===null)return 'NULL'
   if(Number.isSafeInteger(v))return String(v)
@@ -36,7 +36,7 @@ if(process.argv[2]==='test'){
  }
  const sql=rows.map((r,i)=>{
   if(r.status!=='published'||!r.id)throw Error('Expected published entries')
-  return 'INSERT OR IGNORE INTO findings (author_id,'+keys.join(',')+') VALUES ('+[quote('local:import-'+i),...keys.map(k=>quote(r[k]))].join(',')+');'
+  return 'INSERT OR IGNORE INTO findings (author_id,'+keys.join(',')+') VALUES ('+[quote('local:import-'+i),...keys.map(k=>quote(k.startsWith('plain_')?r[k]??'':r[k]))].join(',')+');'
  }).join('\n')
  const path='.sites-runtime/local-posts.sql'
  writeFileSync(path,sql,{mode:0o600})

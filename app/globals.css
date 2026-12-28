@@ -815,3 +815,15 @@ dialog.review{width:608px}
 @media(max-width:560px){
  .follow-up{align-items:flex-start;flex-direction:column;gap:12px}
 }
+
+.reading-mode{display:inline-flex;max-width:100%;margin:24px 0 4px;gap:4px;padding:4px;border-radius:12px;background:var(--faint);border:1px solid var(--line)}
+.reading-mode button{border-radius:8px;min-height:42px;padding:8px clamp(8px,2vw,18px);font-size:.95rem;font-weight:600;line-height:1.3;color:var(--sub)}
+.reading-mode button[aria-pressed=true]{background:var(--deep);color:white}
+.reading-mode button[aria-pressed=false]:hover{background:var(--mint)}
+.plain-reading section{margin-top:22px}
+.article .plain-reading h2{font-size:1.16rem;margin:0 0 6px}
+.article .plain-reading p{white-space:pre-line;font-size:1.09rem;line-height:1.65;overflow-wrap:anywhere}
+.plain-editor{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:12px}
+.plain-editor summary{font-weight:700;color:var(--deep);cursor:pointer}
+.plain-editor summary span{font-weight:400;color:var(--sub)}
+.plain-editor small,.plain-editor .field,.plain-editor .preview-text{margin-top:12px}

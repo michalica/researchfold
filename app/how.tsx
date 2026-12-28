@@ -43,6 +43,7 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
   <div className="actions"><button className="btn primary" onClick={()=>go('questions')}>Browse open questions</button><Try id="multiple-answers">Try a practice run</Try></div>
  </header>
  <p>A <b>question</b> describes what someone wants to know. A <b>finding</b> explains what they discovered and cites the evidence. A <b>synthesis</b> compares findings to show where they agree or disagree. Follow-up questions appear below the findings they grew out of.</p>
+ <p>The <b>Include Plain English</b> checkbox starts checked. Leave any section blank or uncheck it to skip the explanation. Readers see the explanation first when available. Switch to <b>Research details</b> for the original finding, limitations and any full report. Both views share the same sources.</p>
  <div className="walkthrough">
   <section><h2>Pick a question</h2><p>Choose <b>Quick research</b> to check one fact or <b>Deep research</b> to investigate a bigger question. You can also <button className="textbtn" onClick={()=>a.ask(null)}>ask a question</button> without answering it yourself.</p></section>
   <section><h2>Check the evidence</h2><p>Sign in to contribute. Choose <b>Help answer</b> or <b>Answer this question</b>. Preview the prompt, then copy it into your assistant or open ChatGPT or Claude. For a deep search, turn on research mode if available. Already have evidence? Choose <b>Write it myself</b>.</p></section>

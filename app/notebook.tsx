@@ -1,9 +1,10 @@
 'use client'
+import {useState} from 'react'
 import {reported} from '@/lib/workload'
 import {usePractice} from './practice'
 import {BookOpen,Link2,GitFork,FlaskConical,ChartNoAxesCombined,FileText,Lightbulb,Plus,Scale,BookOpenCheck,Sparkles,Microscope,GitBranch,Check,CircleHelp,Download,ChevronDown,ExternalLink} from 'lucide-react'
 import {RequiredBadge,ToolDisclosure} from './tool-requirement'
-import {kindLabel,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
+import {hasPlain,plainFields,kindLabel,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
 export type Actions={
  graph:(n:Note)=>void
  signIn:string|null
@@ -36,7 +37,7 @@ export function Entry({n,all,a,mode,spaceLink}:{n:Note,all:Note[],a:Actions,mode
   <div className="entry-top">{task?<Badge kind={effortLabel(n.effort)}/>:<Badge kind={n.kind}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span></div>
   <RequiredBadge tools={n.requiredTools}/>
   <a className="summary"  href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n)}}}>
-   <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'finding')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>
+   <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'finding')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.plainResult||n.body.split('\n')[0]}</p>}</div>
    {!qs&&t>=0&&<div className={'tile t'+t} aria-hidden="true"/>}
   </a>
   <div className="meta"><Byline n={n}/>{!!refs.size&&<button className="source-count" onClick={()=>a.open(n)}><FileText size={16}/>{count(refs.size,'source')}</button>}
@@ -109,6 +110,26 @@ function Related({label,rows,a}:{label:string,rows:Note[],a:Actions}){
  if(!rows.length)return null
  return <section className="follow"><h3>{label}</h3>{rows.map(x=><button key={x.id} onClick={()=>a.open(x)}><b>{x.title}</b></button>)}</section>
 }
+function FindingText({n}:{n:Note}){
+ const [details,setDetails]=useState(false)
+ const available=hasPlain(n)
+ return <>
+ {available&&<div className="reading-mode" role="group" aria-label="Reading mode">
+  <button type="button" aria-pressed={!details} onClick={()=>setDetails(false)}>Plain English</button>
+  <button type="button" aria-pressed={details} onClick={()=>setDetails(true)}>Research details</button>
+ </div>}
+ {available&&!details?<div className="plain-reading">
+  {plainFields.map(([key,label])=>{
+   const text=n[key]||(key==='plainResult'?n.body:key==='plainLimits'?n.limitation:'')
+   return text?<section key={key}><h2>{label}</h2><p>{text}</p></section>:null
+  })}
+ </div>:<>
+ <div className="articlebody">{n.body.split(/\\n\\n|\n\n/).map((text,i)=><p key={i}>{text}</p>)}</div>
+ {n.limitation&&<section className="limits"><h3>What remains uncertain</h3><p>{n.limitation}</p></section>}
+ {n.report&&<details className="full-report"><summary>Full research report <ChevronDown size={18}/></summary><p>{n.report}</p></details>}
+ </>}
+ </>
+}
 export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(name:string)=>void,admin:boolean}){
  const practice=usePractice()
  const path=chainFor(n,all),root=path.find(x=>!x.parent)??path[0],above=path.find(x=>x.id===n.parent),children=path.filter(x=>x.parent===n.id&&live(x))
@@ -147,9 +168,7 @@ export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(nam
  <div className="by"><Byline n={n}/><span>{n.basis}</span><span>Not peer reviewed</span>{reported(n)&&<span className="reported-ai">Contributor reported · {reported(n)}</span>}</div>
  <div role="note" className="care-note"><strong>This is not medical advice.</strong> Talk to a qualified healthcare professional before making decisions about your care.</div>
  {above&&<button className="context previous" onClick={()=>a.open(above)}><GitBranch size={18}/><span>{task?'Follows':'Linked to'} <b>{above.title}</b>{n.kind==='Challenges'&&<small className="challenge-note">{relationHelp[n.kind]}</small>}</span></button>}
- {!task&&<div className="articlebody">{n.body.split(/\\n\\n|\n\n/).map((text,i)=><p key={i}>{text}</p>)}</div>}
- {n.limitation&&!task&&<section className="limits"><h3>What remains uncertain</h3><p>{n.limitation}</p></section>}
- {n.report&&<details className="full-report"><summary>Full research report <ChevronDown size={18}/></summary><p>{n.report}</p></details>}
+ {!task&&<FindingText key={n.id} n={n}/>}
  <Related label="Contributions used in this synthesis" rows={inputs} a={a}/>
  {!!n.sources.length&&<><h3 className="sourcetitle"><BookOpen size={19}/>Sources</h3><SourceList n={n}/></>}
  <section id="research-question" tabIndex={-1} className="questionbox">
@@ -168,8 +187,8 @@ export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(nam
  <ToolDisclosure tools={x.toolsUsed}/>
  {reported(x)&&<small className="reported-ai">Contributor reported · {reported(x)}</small>}
  <button onClick={()=>a.open(x)}>{x.title}</button>
- {x.body!==x.title&&<p>{x.body.split(/\n\n/)[0]}</p>}
- {x.limitation&&<small>{x.limitation}</small>}
+ {x.plainResult?<p>{x.plainResult}</p>:x.body!==x.title&&<p>{x.body.split(/\n\n/)[0]}</p>}
+ {x.plainLimits?<small>{x.plainLimits}</small>:x.limitation&&<small>{x.limitation}</small>}
  <div className="response-foot"><button className="textbtn" onClick={()=>a.open(x)}>Open finding · {count(x.sources.length,'source')}</button></div>
  {followUps(x)}
  </article>)}

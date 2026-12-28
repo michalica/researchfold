@@ -263,6 +263,12 @@ console.log('PASS | Graph source deduplication, cross-chain links, synthesis mem
  const detail=(id,all=items)=>renderToStaticMarkup(createElement(Detail,{n:all.find(n=>n.id===id),all,a:{signIn:null},admin:false}))
  const entries=seeds.map((s,i)=>({...questionNote(s.id,s.parent,s.title,s.effort||'deep',Date.UTC(2026,11,25,9)+i),...s,effort:s.effort||'deep',alias:'Researchfold',original:true}))
  const page=detail('two-scans',entries)
+ assert.doesNotMatch(page,/Reading mode/)
+ const withPlain=detail('two-scans',entries.map(n=>n.id==='two-scans'?{...n,plainResult:'Simple result',plainWhy:'Simple reason',plainLimits:'Simple caveat'}:n))
+ assert.match(withPlain,/aria-pressed="true">Plain English/)
+ assert.match(withPlain,/Simple result.*Simple reason.*Simple caveat/)
+ assert.doesNotMatch(withPlain,/class="articlebody"/)
+ assert.match(withPlain,/class="sources"/)
  const text=page.replace(/<[^>]*>/g,' ')
  for(const label of ['Finding','Follow-up question','Findings for this question','2 findings','1 finding','No findings yet','Explore','Help answer']){
   assert.ok(text.includes(label),label)

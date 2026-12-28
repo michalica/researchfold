@@ -336,6 +336,11 @@ assert.equal(syn.synthesisReason,pending.synthesisReason)
 assert.match(syn.prompt,/sample overlap/)
 assert.match(syn.prompt,/previouslyIncluded/)
 assert.ok(!syn.prompt.includes('Sample model'))
+ for(const args of [{id:q1.id},input]){
+  const off=await tool('research_prompt',{...args,includePlain:false})
+  assert.doesNotMatch(off.prompt,/Plain result:|\[PLAIN /i)
+ }
+ assert.doesNotMatch(makePrompt(mri,first.items,mri.question,'ms','Multiple sclerosis',undefined,false),/\[PLAIN /)
 assert.ok(syn.prompt.includes('Table 3')&&syn.prompt.includes('Table 2'))
 for(const inputs of [[ans1.id],[ans1.id,ans1.id],[ans1.id,extra.id],[ans1.id,q1.id]])assert.ok((await invoke('research_prompt',{...input,inputs})).isError)
 const report='[TITLE]\nShift patterns across samples\n[FINDING]\nThe two papers use different definitions and different samples [1] [2].\n[LIMITATION]\nThe sample size is small.\n[NEXT QUESTION]\nWhich definitions were preregistered?\n[DEPTH]\nQuick\n[REPORT]\nThe two tables use different denominators [1] [2].\nSearch log\nTest query for the two shift patterns. Retrieved both reports.\n[SOURCES]\n[1] https://example.org/study1\n[2] https://example.org/study2\n[END]'
@@ -757,6 +762,20 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  let home=await webSnapshot(db,null,'feed=1')
  while(home.cursor&&!home.items.some(n=>n.id===posted.id))home=await webSnapshot(db,null,'feed=1',home.cursor)
  assert.deepEqual(home.items.find(n=>n.id===posted.id).requiredTools,requiredTools)
+ const simple={plainAim:'How did shifts differ?',plainMethod:'We compared two tables.',plainConfidence:'Both relied on self-reports.',plainResult:'The groups used different definitions.',plainWhy:'The results may be hard to compare.',plainLimits:'The size of the difference is unknown.'}
+ const short='Plain aim: '+simple.plainAim+'\nPlain method: '+simple.plainMethod+'\nPlain confidence: '+simple.plainConfidence+'\nPlain result: '+simple.plainResult+'\nPlain why: '+simple.plainWhy+'\nPlain limits: '+simple.plainLimits+'\n'
+ const long='[PLAIN AIM]\n'+simple.plainAim+'\n[PLAIN METHOD]\n'+simple.plainMethod+'\n[PLAIN CONFIDENCE]\n'+simple.plainConfidence+'\n[PLAIN RESULT]\n'+simple.plainResult+'\n[PLAIN WHY]\n'+simple.plainWhy+'\n[PLAIN LIMITS]\n'+simple.plainLimits+'\n'
+ assert.match(prompt,/\[PLAIN LIMITS\]/)
+ assert.match(brief.prompt,/Plain result:/)
+ assert.match(syn.prompt,/\[PLAIN WHY\]/)
+ assert.match(brief.prompt,/Plain method:/)
+ assert.match(prompt,/\[PLAIN CONFIDENCE\]/)
+ const parsed=parseReply(report.replace('[REPORT]',long+'[REPORT]'),null,true)
+ for(const key in simple)assert.equal(parsed[key],simple[key])
+ assert.equal(normalize({...parsed,plainWhy:''},false).plainWhy,'')
+ for(const bad of [{plainLimits:'x'.repeat(501)},{plainResult:'See https://example.org/study'},{plainWhy:'See [3]'}]){
+  assert.throws(()=>normalize({...parsed,...bad},false),/Plain English|links/)
+ }
  const getBrief=async(id,inputs)=>tool('research_prompt',{id,inputs},owner)
  for(const id of [posted.id,opening.id]){
   const brief=await getBrief(id)
@@ -774,22 +793,35 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  }
  const web={action:'publish',space,id:posted.id,draft:{...parseReply(quick,null),kind:'Quick answer'}}
  await assert.rejects(update(db,owner,web),/CellGemma is required/)
- const answer=await tool('publish_research',publish(quick.replace('Sources:','Tools used: CellGemma\nSources:')),owner)
+ const answer=await tool('publish_research',publish(quick.replace('Sources:',short+'Tools used: CellGemma\nSources:')),owner)
  const entry=(await tool('read_branch',{id:answer.id},owner)).entry
+ const saved=(await snapshot(db,null)).items.find(n=>n.id===answer.id)
+ for(const key in simple){
+  assert.equal(entry[key],simple[key])
+  assert.equal(saved[key],simple[key])
+ }
  assert.deepEqual(entry.toolsUsed,requiredTools)
  assert.deepEqual(entry.requiredTools,[])
- const second=await update(db,owner,{...web,draft:{...web.draft,body:'Separate fixture finding.',toolsUsed:requiredTools,question:'Which records should be checked next?',requiredTools}})
+ const second=await update(db,owner,{...web,draft:{...web.draft,...simple,body:'Separate fixture finding.',toolsUsed:requiredTools,question:'Which records should be checked next?',requiredTools}})
+ const branch=await webSnapshot(db,null,'branch='+second.id)
+ assert.equal(branch.items.find(n=>n.id===second.id).plainWhy,simple.plainWhy)
+ let feed=await webSnapshot(db,null,'feed=1')
+ while(feed.cursor&&!feed.items.some(n=>n.id===second.id))feed=await webSnapshot(db,null,'feed=1',feed.cursor)
+ assert.equal(feed.items.find(n=>n.id===second.id).plainLimits,simple.plainLimits)
  assert.deepEqual((await getBrief(second.id)).requiredTools,requiredTools)
  const inputs=[answer.id,second.id]
  assert.match((await getBrief(posted.id,inputs)).prompt,/CellGemma required/)
  assert.ok((await invoke('publish_research',{...publish(report),inputs},owner)).isError)
- const disclosed=report.replace('[REPORT]','[TOOLS USED]\nCellGemma\n[REPORT]')
+ const disclosed=report.replace('[REPORT]',long+'[TOOLS USED]\nCellGemma\n[REPORT]')
  const combined=await tool('publish_research',{...publish(disclosed),inputs},owner)
+ assert.equal((await tool('read_branch',{id:combined.id},owner)).entry.plainResult,simple.plainResult)
  assert.deepEqual(combined.toolsUsed,requiredTools)
  assert.deepEqual((await getBrief(combined.id)).requiredTools,[])
  const plain=await tool('publish_question',{space,effort:'quick',question:'What is in the second table?'},owner)
  assert.ok(!(await getBrief(plain.id)).prompt.includes('CellGemma required'))
  await update(db,owner,{action:'withdraw',id:answer.id})
+ assert.equal(base.prepare("SELECT plain_method||plain_confidence||plain_aim||plain_result||plain_why||plain_limits AS summary FROM findings WHERE id=?").get(answer.id).summary,'')
+ console.log('PASS | Plain English prompt formats, validation, MCP publish, reads, synthesis and withdrawal.')
  assert.equal(base.prepare('SELECT tools_used FROM findings WHERE id=?').get(answer.id).tools_used,'[]')
  console.log('PASS | Optional CellGemma requirements, web and MCP disclosures, prompts, synthesis and withdrawal.')
 }

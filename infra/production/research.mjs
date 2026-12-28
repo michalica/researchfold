@@ -3,7 +3,7 @@ import {isDeepStrictEqual as same} from 'node:util'
 
 const fields={
  spaces:'id,title,description,owner_id,created,archived',
- findings:'id,parent,space,author_id,alias,topic,kind,title,body,limitation,question,effort,report,inputs,sources,created,basis,model_used,effort_used,required_tools,tools_used,via_mcp,assisted,status'
+ findings:'id,parent,space,author_id,alias,topic,kind,title,body,plain_aim,plain_method,plain_confidence,plain_result,plain_why,plain_limits,limitation,question,effort,report,inputs,sources,created,basis,model_used,effort_used,required_tools,tools_used,via_mcp,assisted,status'
 }
 async function read(query){
  const snapshot={}
@@ -21,7 +21,7 @@ export async function promote(source,target){
  assert(spaces.has('ms')&&parents.size,'Expected populated staging')
  for(const row of data.findings){
   assert(spaces.has(row.space)&&['published','removed','withdrawn'].includes(row.status))
-  if(row.status!=='published')assert(!row.body&&!row.title&&!row.question&&!row.report&&!row.limitation)
+  if(row.status!=='published')assert(!row.body&&!row.plain_aim&&!row.plain_method&&!row.plain_confidence&&!row.plain_result&&!row.plain_why&&!row.plain_limits&&!row.title&&!row.question&&!row.report&&!row.limitation)
   let inputs
   try{inputs=JSON.parse(row.inputs)}catch{throw Error('Invalid synthesis inputs')}
   assert(Array.isArray(inputs))

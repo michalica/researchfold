@@ -17,7 +17,7 @@ const baselineAnswer='The scan nearest randomization was the baseline image. Sec
 export const sampleQuestion='How often was a previous scan used instead of a new scan?'
 export function unavailable(n:Note,removed=false):Note {
   return {...n,modelUsed:'',effortUsed:'',kind:'Unavailable',title:removed?'Removed by moderator':'Withdrawn by author',
-    status:removed?'removed':'withdrawn',body:'',limitation:'',basis:'',alias:'',topic:'Other',report:'',sources:[],question:'',inputs:[],viaMcp:false}
+    status:removed?'removed':'withdrawn',plainAim:'',plainMethod:'',plainConfidence:'',plainResult:'',plainWhy:'',plainLimits:'',body:'',limitation:'',basis:'',alias:'',topic:'Other',report:'',sources:[],question:'',inputs:[],viaMcp:false}
 }
 export function questionNote(id:string,parent:string|null,title:string,effort:Effort,created:number,space='ms'):Note{
   return {id,parent,space,created,effort,kind:'Question',title,body:'',question:title,limitation:'',report:'',topic:'MRI & imaging',alias:'Contributor',

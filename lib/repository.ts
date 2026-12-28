@@ -6,7 +6,7 @@ import {seeds} from './seeds'
 
 export type Identity = {uid:string,admin:boolean} | null
 const initAt = Date.UTC(2026,11,25,9)
-type Row={required_tools:string,tools_used:string,input_count?:number,quick_count?:number,chain_count?:number,answer_count?:number,link_count?:number,has_report?:number,model_used:string,effort_used:string,via_mcp:number,effort:string,report:string,inputs:string,space:string,id:string,parent:string|null,title:string,alias:string,author_id:string,sources:string,kind:string,topic:string,body:string,limitation:string,question:string,basis:string,assisted:number,status:string,created:number}
+type Row={plain_aim:string,plain_method:string,plain_confidence:string,plain_result:string,plain_why:string,plain_limits:string,required_tools:string,tools_used:string,input_count?:number,quick_count?:number,chain_count?:number,answer_count?:number,link_count?:number,has_report?:number,model_used:string,effort_used:string,via_mcp:number,effort:string,report:string,inputs:string,space:string,id:string,parent:string|null,title:string,alias:string,author_id:string,sources:string,kind:string,topic:string,body:string,limitation:string,question:string,basis:string,assisted:number,status:string,created:number}
 const seedEfforts=new Map(seeds.map(s=>[s.id,s.effort]))
 function depth(row:Row):Effort{
  return row.effort==='quick'||(row.author_id==='relay:original'&&seedEfforts.get(row.id)==='quick')?'quick':'deep'
@@ -31,7 +31,7 @@ const trees = `WITH RECURSIVE ancestors(id,parent) AS (
  SELECT id FROM ancestors
  UNION SELECT f.id FROM findings f JOIN branch b ON f.parent=b.id
 ) `
-const compact = `id,space,parent,title,alias,author_id,kind,topic,body,limitation,
+const compact = `plain_aim,plain_method,plain_confidence,plain_result,plain_why,plain_limits,id,space,parent,title,alias,author_id,kind,topic,body,limitation,
  question,sources,created,basis,assisted,effort,inputs,via_mcp,model_used,effort_used,required_tools,tools_used,status,
  '' AS report,length(trim(report))>0 AS has_report`
 type Read = {mode:'feed',cursor?:string} | {mode:'branch',id:string} |
@@ -114,7 +114,7 @@ export async function snapshot(db:D1Database, who:Identity, read?:Read, includeD
    chain:r.chain_count??1,answers:r.answer_count??0,links:r.link_count??0,
    inputs:r.input_count??0,quick:r.quick_count??0
   }:undefined
-  return {card,requiredTools:visible?toolList(JSON.parse(r.required_tools)):[],toolsUsed:visible?toolList(JSON.parse(r.tools_used)):[],
+  return {card,plainAim:visible?r.plain_aim:'',plainMethod:visible?r.plain_method:'',plainConfidence:visible?r.plain_confidence:'',plainResult:visible?r.plain_result:'',plainWhy:visible?r.plain_why:'',plainLimits:visible?r.plain_limits:'',requiredTools:visible?toolList(JSON.parse(r.required_tools)):[],toolsUsed:visible?toolList(JSON.parse(r.tools_used)):[],
    hasReport:visible&&!!r.has_report,modelUsed:visible?r.model_used:'',effortUsed:visible?r.effort_used:'',viaMcp:visible&&!!r.via_mcp,effort:depth(r),report:visible?r.report:"",inputs:visible?JSON.parse(r.inputs):[],space:r.space,id:r.id,parent:r.parent,title:visible?r.title:(r.status==='withdrawn'?'Withdrawn by author':'Removed by moderator'),alias:visible?(r.author_id==='relay:original'?'Researchfold':r.alias):'',kind:visible?r.kind:'Unavailable',topic:visible?r.topic:'Other',body:visible?r.body:'',limitation:visible?r.limitation:'',question:visible?r.question:'',sources:visible?JSON.parse(r.sources):[],created:r.created,assisted:!!r.assisted,basis:visible?r.basis:'',status:r.status,mine:!!who&&who.uid===r.author_id,original:r.author_id==='relay:original'}
  })
  const flags=who?.admin?(await db.prepare("SELECT entry,reason FROM reports ORDER BY created DESC").all<{entry:string,reason:string}>()).results:[]
@@ -212,14 +212,14 @@ export async function update(db:D1Database,who:Identity,raw:unknown,channel:'web
    p.assisted=true
   }
   const rid=crypto.randomUUID(),now=Date.now()
-  const stmt=db.prepare(`INSERT INTO findings(id,space,parent,title,alias,author_id,kind,topic,body,limitation,question,sources,created,basis,assisted,effort,report,inputs,via_mcp,model_used,effort_used,required_tools,tools_used)
-   SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE
+  const stmt=db.prepare(`INSERT INTO findings(id,space,parent,title,alias,author_id,kind,topic,body,limitation,question,sources,created,basis,assisted,effort,report,inputs,via_mcp,model_used,effort_used,required_tools,tools_used,plain_aim,plain_method,plain_confidence,plain_result,plain_why,plain_limits)
+   SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE
    EXISTS (SELECT 1 FROM spaces WHERE id=? AND archived=0) AND (SELECT count(*) FROM findings WHERE author_id=? AND created>?) < 12 AND NOT EXISTS
    (SELECT 1 FROM findings WHERE author_id=? AND body=? AND parent IS ? AND status='published' AND created>?)
    AND (? IS NULL OR EXISTS (SELECT 1 FROM findings WHERE id=? AND status='published'))
    AND (? IS NULL OR EXISTS (SELECT 1 FROM drafts WHERE id=? AND author_id=? AND entry=? AND created>?))
    AND (SELECT count(*) FROM findings WHERE id IN (SELECT value FROM json_each(?)) AND status='published' AND space=?)=?`)
-  const insert=stmt.bind(rid,space,id,p.title,alias,who.uid,p.kind,p.topic,p.body,p.limitation,p.question,JSON.stringify(p.sources),now,p.basis,p.assisted||agent?1:0,p.effort,p.report,JSON.stringify(p.inputs),agent,p.modelUsed,p.effortUsed,JSON.stringify(p.requiredTools),JSON.stringify(p.toolsUsed),
+  const insert=stmt.bind(rid,space,id,p.title,alias,who.uid,p.kind,p.topic,p.body,p.limitation,p.question,JSON.stringify(p.sources),now,p.basis,p.assisted||agent?1:0,p.effort,p.report,JSON.stringify(p.inputs),agent,p.modelUsed,p.effortUsed,JSON.stringify(p.requiredTools),JSON.stringify(p.toolsUsed),p.plainAim,p.plainMethod,p.plainConfidence,p.plainResult,p.plainWhy,p.plainLimits,
     space,who.uid,now-3600000,who.uid,p.body,id,now-3600000,id,id,draftId||null,draftId||null,who.uid,id,now-604800000,JSON.stringify(p.inputs),space,p.inputs.length)
   const result=draftId?(await db.batch([insert,db.prepare('DELETE FROM drafts WHERE id=? AND author_id=? AND EXISTS (SELECT id FROM findings WHERE id=?)').bind(draftId,who.uid,rid)]))[0]:await insert.run()
   if(!result.meta.changes)throw new Problem('Could not post. Check for a duplicate answer, a withdrawn contribution or the limit of 12 posts per hour.',409)
@@ -235,7 +235,7 @@ export async function update(db:D1Database,who:Identity,raw:unknown,channel:'web
   return {ok:true}
  }
  if((action==='withdraw'&&existing?.author_id===who.uid)||(action==='remove'&&who.admin)){
-  await db.batch([db.prepare("UPDATE findings SET status=?,title='',body='',limitation='',question='',report='',model_used='',effort_used='',required_tools='[]',tools_used='[]',inputs='[]',sources='[]',alias='' WHERE id=? AND status='published'").bind(action==='remove'?'removed':'withdrawn',id),db.prepare("DELETE FROM reports WHERE entry=?").bind(id)])
+  await db.batch([db.prepare("UPDATE findings SET status=?,title='',plain_aim='',plain_method='',plain_confidence='',plain_result='',plain_why='',plain_limits='',body='',limitation='',question='',report='',model_used='',effort_used='',required_tools='[]',tools_used='[]',inputs='[]',sources='[]',alias='' WHERE id=? AND status='published'").bind(action==='remove'?'removed':'withdrawn',id),db.prepare("DELETE FROM reports WHERE entry=?").bind(id)])
   return {ok:true}
  }
  throw new Problem('You do not have permission for this action.',403)

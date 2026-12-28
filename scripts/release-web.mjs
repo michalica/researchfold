@@ -1,6 +1,6 @@
 import './sites-env.mjs'
 import assert from 'node:assert/strict'
-import {appendFileSync,readFileSync,readdirSync} from 'node:fs'
+import {appendFileSync,writeFileSync,mkdirSync,readFileSync,readdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
 
@@ -38,8 +38,34 @@ async function inspect(){
  const id=get('DB')?.id
  assert(get('DB')?.type==='d1'&&/^[a-f0-9-]{36}$/.test(id))
  assert.equal((await api(base+'d1/database/'+id)).name,name)
- const [q]=await api(base+'d1/database/'+id+'/query',{sql:'SELECT name FROM d1_migrations ORDER BY name'})
- assert.deepEqual(q.results.map(r=>r.name),readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())
+ const service='researchfold-mcp-'+target
+ const hostname=prod?'mcp.researchfold.com':'mcp-staging.researchfold.com'
+ const route=(await api(base+'workers/domains?hostname='+hostname)).find(d=>d.hostname===hostname)
+ assert(route?.service===service&&route.enabled!==false&&!route.previews_enabled)
+ const mcp=base+'workers/scripts/'+service
+ const exposure=await api(mcp+'/subdomain')
+ assert(!exposure.enabled&&!exposure.previews_enabled)
+ assert((await api(mcp+'/settings')).bindings.some(b=>b.name==='DB'&&b.type==='d1'&&b.id===id))
+ const query=async sql=>(await api(base+'d1/database/'+id+'/query',{sql}))[0].results
+ const applied=async()=>(await query('SELECT name FROM d1_migrations ORDER BY name')).map(r=>r.name)
+ const migrations=readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort()
+ const current=await applied()
+ assert.deepEqual(current,migrations.slice(0,current.length))
+ const pending=migrations.slice(current.length)
+ if(pending.length){
+  assert(action==='prepare'&&pending.every(f=>['0011_plain_english.sql','0012_plain_research_details.sql'].includes(f)))
+  mkdirSync('.sites-runtime',{recursive:true})
+  const file='.sites-runtime/plain-migrations.json'
+  writeFileSync(file,JSON.stringify({name,compatibility_date:'2026-05-01',d1_databases:[{binding:'DB',database_name:name,database_id:id,migrations_dir:'../drizzle'}]}))
+  execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','d1','migrations','apply','DB','--remote','--config',file],{stdio:'inherit',env:{...process.env,CLOUDFLARE_ACCOUNT_ID:account}})
+  assert.deepEqual(await applied(),migrations)
+ }
+ const fields=await query('PRAGMA table_info(findings)')
+ for(const key of ['aim','method','result','why','confidence','limits']){
+  const col=fields.find(c=>c.name==='plain_'+key)
+  assert(col&&col.type.toUpperCase()==='TEXT'&&col.notnull===1)
+ }
+ console.log('Verified all six Plain English columns and both Worker bindings on '+target)
  return {google,id}
 }
 const {google,id}=await inspect()
@@ -54,6 +80,13 @@ if(action==='prepare'){
  assert(config.vars.LOGIN_ORIGIN===origin&&config.vars.GOOGLE_CLIENT_ID===google)
  const [db]=config.d1_databases
  assert(config.d1_databases.length===1&&db.database_id===id&&db.database_name===name&&db.binding==='DB')
+ const agentPath=prod?'.sites-runtime/mcp-production.json':'.sites-runtime/mcp.json'
+ const agent=JSON.parse(readFileSync(agentPath,'utf8'))
+ assert(agent.name==='researchfold-mcp-'+target&&agent.workers_dev===false&&agent.preview_urls===false&&!agent.route&&!agent.routes?.length)
+ assert.equal(agent.define?.__RF_PRODUCTION__==='true',prod)
+ assert.equal(agent.d1_databases.length,1)
+ assert.equal(agent.d1_databases[0].database_id,id)
+ execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','deploy','--config',agentPath,'--message','Researchfold MCP '+sha],{stdio:'inherit'})
  execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','deploy','--config',path,'--message','Researchfold web '+sha],{stdio:'inherit'})
  assert.deepEqual(await inspect(),{google,id})
  for(let i=0;;i++){
@@ -66,6 +99,13 @@ if(action==='prepare'){
   if(r.status===200&&html.includes('Build on what')&&html.includes('others discover.')&&html.includes('Search findings and questions'))break
   if(i>=15)throw Error('Homepage did not serve the new release, status '+r.status)
   await wait(3000)
+ }
+ if(prod){
+  const res=await fetch(origin+'/api/relay?branch=two-scans',{redirect:'error',signal:AbortSignal.timeout(15000)})
+  assert(res.ok)
+  const data=await res.json()
+  assert(data.items.length&&data.items.every(item=>['plainAim','plainMethod','plainResult','plainWhy','plainConfidence','plainLimits'].every(key=>typeof item[key]==='string')))
+  console.log('Verified Plain English fields on public finding API')
  }
  console.log('Verified '+target+' web release '+sha+(prod?' with new homepage':' behind Cloudflare Access'))
 }

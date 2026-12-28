@@ -23,7 +23,7 @@ import {type Actions,count,Featured,Entry,Detail,live} from './notebook'
 
 const tabs=[['explore','Explore'],['graph','Graph'],['spaces','Spaces'],['how','How it works']]
 const options=['Recommended','Newest','Most connected']
-const searchFor=(n:Note)=>neat([n.alias,n.title,n.topic,n.kind,kindLabel(n.kind),...(n.requiredTools??[]),...(n.toolsUsed??[]),n.body,n.report,n.question,n.basis,n.limitation,...n.sources.flatMap(s=>[s.url,s.label])].join(' '))
+const searchFor=(n:Note)=>neat([n.alias,n.title,n.topic,n.kind,kindLabel(n.kind),...(n.requiredTools??[]),...(n.toolsUsed??[]),n.body,n.plainResult,n.plainWhy,n.plainLimits,n.report,n.question,n.basis,n.limitation,...n.sources.flatMap(s=>[s.url,s.label])].join(' '))
 const intro:Record<string,string[]>={
  mine:['My contributions','Questions, findings and syntheses published by you or your connected assistants.'],
  moderation:['Reported findings','Review concerns, dismiss a report or remove a harmful post.'],

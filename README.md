@@ -2,6 +2,12 @@
 
 A collaborative public notebook. The initial collection covers multiple sclerosis. Each space groups questions, findings and their follow-ups. Signed-in contributors can use a prepared research prompt, paste a response, check the references, and share their own contribution. An opening question can stand on its own.
 
+## Plain English
+
+**Include Plain English** starts checked for each new draft. Uncheck it to omit the explanation from the assistant prompt and publication. Rechecking restores your draft text. All sections are optional, with a 500-character limit each. The reading view keeps the original result or limitations wherever their plain-language equivalents are missing. Both views share sources and follow-up questions.
+
+Quick replies use the labels `Plain aim`, `Plain method`, `Plain result`, `Plain why`, `Plain confidence` and `Plain limits`. Deep research and comparisons use the same labels in uppercase brackets before the report. MCP `research_prompt` accepts `includePlain: false` to skip these instructions. MCP `read_branch` returns the fields as `plainAim`, `plainMethod`, `plainResult`, `plainWhy`, `plainConfidence` and `plainLimits`. Apply migrations 0011 and 0012 before updating the web and MCP Workers.
+
 ## Finding research
 
 The homepage shows published work from every active space. Select a space in the header to narrow the feed or graph. The Researchfold logo returns to All spaces. A new question or finding needs a specific destination. Replies stay with their parent. The multiple sclerosis space is available at `/?space=ms`.

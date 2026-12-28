@@ -4,7 +4,7 @@ import {PolicyLinks} from './policy-links'
 import {useDraftStore,usePractice} from './practice'
 import {useEffect,useRef,useState, type MouseEvent} from 'react'
 import {Copy, Plus, Trash2, Check, Sparkles, ExternalLink, ChevronDown, Pencil, ClipboardPaste} from 'lucide-react'
-import {kindLabel,nextWork,relationHelp,type Note,type Draft,makeSource,topicList,bases,kinds,replies,normalize,evidenceFor,effortLabel,maxSources,maxReport} from '@/lib/model'
+import {plainFields,plainMax,kindLabel,nextWork,relationHelp,type Note,type Draft,makeSource,topicList,bases,kinds,replies,normalize,evidenceFor,effortLabel,maxSources,maxReport} from '@/lib/model'
 import {adaptDraft,makePrompt,assistantLink,canPrefill,type Assistant,blank,draftFromAnswer,copyText,unableToVerify} from '@/lib/research'
 
 import {Modal} from './modal'
@@ -64,6 +64,7 @@ type Props={
 }
 function missingFields(d:Draft){
  const fields=new Set<string>()
+ if(plainFields.some(([key])=>(d[key]?.length??0)>plainMax))fields.add('plain')
  const quick=d.kind==='Quick answer'
  if((!quick&&d.title.trim().length<8)||d.title.length>140)fields.add('title')
  if(d.body.trim().length<(quick?2:40)||d.body.length>(quick?1500:5000))fields.add('body')
@@ -90,6 +91,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  const [editingQuestion,setEditingQuestion]=useState(!parent)
  const [mode,setMode]=useState<Mode>(manual?'review':'ask')
  const [answer,setAnswer]=useState('')
+ const [includePlain,setIncludePlain]=useState(true)
  const [draft,setDraft]=useState<Draft>(base)
  const [forcedAI,setForcedAI]=useState(false)
  const [provider,setProvider]=useState<Assistant|''>('')
@@ -101,9 +103,9 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  const top=useRef<HTMLDivElement>(null),message=useRef<HTMLDivElement>(null)
  const size=workSize(parent,notes,synthesis?selected:undefined)
  const large=size==='L'||size==='XL'
- const prompt=makePrompt(parent,notes,q,space,subject,synthesis?selected:undefined)
- const hasWork=!!(draft.modelUsed||draft.effortUsed||draft.report||draft.title||draft.body||draft.limitation||draft.question||draft.sources.some(Boolean))
- const updated=hasWork||!!answer||!!provider||q!==firstQuestion||synthesis
+ const prompt=makePrompt(parent,notes,q,space,subject,synthesis?selected:undefined,includePlain)
+ const hasWork=!!(plainFields.some(([key])=>draft[key])||draft.modelUsed||draft.effortUsed||draft.report||draft.title||draft.body||draft.limitation||draft.question||draft.sources.some(Boolean))
+ const updated=!includePlain||hasWork||!!answer||!!provider||q!==firstQuestion||synthesis
  const usable=!!prompt&&(synthesis||q.trim().length>=8)
  const direct=quick&&canPrefill(prompt)
  const patch=(changes:Partial<Draft>)=>{setDraft(prev=>({...prev,...changes}));setError('')}
@@ -124,6 +126,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
    try{saved=JSON.parse(store.getItem(key)||'null')}catch{}
 
    if(saved?.draft){
+    setIncludePlain(saved.includePlain!==false)
     if(synthesis&&Array.isArray(saved.selected))setSelected(saved.selected)
     const d=adapt({...base(),...saved.draft})
     setDraft(d);setAnswer(saved.answer||'');setQ(saved.q||firstQuestion);setForcedAI(!!saved.forcedAI)
@@ -147,13 +150,13 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
   return ()=>{active=false}
  },[key,manual,draftId])
  function remember(next=provider){
-  try{store.setItem(key,JSON.stringify({draft,mode,answer,q,forcedAI,provider:next,edit,selected}))}catch{}
+  try{store.setItem(key,JSON.stringify({draft,includePlain,mode,answer,q,forcedAI,provider:next,edit,selected}))}catch{}
  }
  useEffect(()=>{
   if(!ready)return
   if(updated||mode==='review')remember()
   else try{store.removeItem(key)}catch{}
- },[ready,key,draft,mode,answer,q,forcedAI,provider,edit,selected])
+ },[ready,key,draft,includePlain,mode,answer,q,forcedAI,provider,edit,selected])
  useEffect(()=>{const d=top.current?.closest('dialog');if(d)d.scrollTop=0},[mode,edit])
  useEffect(()=>{if(error)message.current?.scrollIntoView({block:'nearest'})},[error])
  function back(){setMode('ask');setError('')}
@@ -194,7 +197,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  function clear(){
   if(!window.confirm('Discard this draft and start again?'))return
   try{store.removeItem(key)}catch{}
-  setDraft(base());setAnswer('');setQ(firstQuestion)
+  setIncludePlain(true);setDraft(base());setAnswer('');setQ(firstQuestion)
   setEditingQuestion(!parent);setProvider('');setForcedAI(false);setEdit(false);setMissing(new Set());back()
  }
  async function publish(){
@@ -202,6 +205,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
   try{
    if(synthesis&&!prompt)throw new Error('Go back and select 2–12 published contributions.')
    const payload={...draft,inputs:synthesis?selected:[]}
+   if(!includePlain)for(const [field] of plainFields)delete payload[field]
    checkToolUse(parent?.requiredTools,normalize(payload,!!parent).toolsUsed)
    setBusy(true)
    await post({action:'publish',space,id:parent?.id||null,draft:payload,draftId})
@@ -216,6 +220,15 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
   ['question','Question (optional)',340,2,'What could someone else check?'],
  ] as const
  const notDone=missingFields(draft)
+ if(!includePlain)notDone.delete('plain')
+ const plainChoice=<label className="tool-choice">
+  <input type="checkbox" checked={includePlain} onChange={e=>{
+   setIncludePlain(e.target.checked)
+   if(mode==='ask'){setProvider('');setHandoff('idle')}
+   setError('')
+  }}/>
+  <span>Include Plain English<small>{mode==='ask'?'Ask your assistant to explain how the research was done and what the results mean.':'Show readers an everyday explanation first. You can leave any section blank.'}</small></span>
+ </label>
  const sourceFields=edit||missing.has('sources')
  const sample=()=>importAnswer(practice!.sample(parent,synthesis?selected:undefined))
  const assistant=(name:Assistant)=>practice
@@ -262,6 +275,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
     {practice&&!q&&<button className="textbtn" onClick={()=>setQ('How could independent readers check the same source?')}>Use sample question</button>}
    </div>:<div className="given-question"><h2>{q}</h2>{!parent&&<button className="bare" aria-label="Edit question" title="Edit question" onClick={()=>{setEditingQuestion(true);setProvider('')}}><Pencil size={16}/></button>}</div>}
   {usable&&<div className="work-advice" aria-live="polite"><SizeTag size={size}/><span><b>Suggested</b> · {suggested(size)}</span></div>}
+  {plainChoice}
   <p className="handoff-note" role="status">{chatHint()}</p>
   {!practice&&waiting&&needsLink&&<a className="btn ai-link open-chat" href={assistantLink(provider,direct?prompt:'')} target="_blank" rel="noopener noreferrer" onClick={()=>setHandoff(handoff==='manual'?'idle':'copied')}>Open {provider}<ExternalLink size={15}/></a>}
   {usable&&<PromptPreview key={waiting?handoff:'preview'} prompt={prompt} selectInitially={!!waiting&&(handoff==='manual'||handoff==='blocked')}/>}
@@ -305,6 +319,16 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
      {key!=='body'&&<b>{label}</b>}<p>{draft[key]}</p>
     </div>)}
   </div>
+  {plainChoice}
+  {includePlain&&<details className="plain-editor" open={missing.has('plain')||plainFields.some(([key])=>!!draft[key])||undefined}>
+   <summary>{plainFields.some(([key])=>draft[key])?'Plain English explanation':'Add an explanation'} <span>(optional)</span></summary>
+   <small>Use everyday words. Explain the numbers, preserve uncertainty and keep the same facts.</small>
+   {plainFields.map(([key,label,hint])=><div className="field" key={key}>
+    <label htmlFor={'draft-'+key}>{label}</label>
+    <textarea id={'draft-'+key} value={draft[key]??''} maxLength={plainMax} rows={2} placeholder={hint} onChange={e=>patch({[key]:e.target.value})}/>
+    {(draft[key]?.length??0)>plainMax&&<small>Shorten this answer to {plainMax} characters.</small>}
+   </div>)}
+  </details>}
   {draft.question.trim()&&<>
    <Depth value={draft.effort||'deep'} onChange={effort=>patch({effort})}/>
    <RequireCellGemma value={draft.requiredTools} onChange={requiredTools=>patch({requiredTools})}/>
