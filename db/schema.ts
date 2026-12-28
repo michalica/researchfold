@@ -20,6 +20,8 @@ export const findings = sqliteTable('findings', {
   basis: text('basis').notNull().default('Literature review'),
   modelUsed: text('model_used').notNull().default(''),
   effortUsed: text('effort_used').notNull().default(''),
+  requiredTools: text('required_tools').notNull().default('[]'),
+  toolsUsed: text('tools_used').notNull().default('[]'),
   viaMcp: integer('via_mcp').notNull().default(0),
   assisted: integer('assisted').notNull().default(0),
   status: text('status').notNull().default('published')

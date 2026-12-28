@@ -9,6 +9,8 @@ import {adaptDraft,makePrompt,assistantLink,canPrefill,type Assistant,blank,draf
 
 import {Modal} from './modal'
 export {Modal} from './modal'
+import {RequireCellGemma,CellGemmaLink} from './tool-requirement'
+import {checkToolUse} from '@/lib/research-tools'
 import {Depth} from './questions'
 import {effortOptions,reported,workSize,suggested,defaultSelection,parseModel} from '@/lib/workload'
 import {SizeTag} from './workload'
@@ -134,7 +136,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
     setEdit(reviewing&&(manual||!!saved.edit||!saved.forcedAI))
     setMissing(missingFields(d));setEditingQuestion(!parent&&!savedProvider)
    }else if(original){
-    const d=adapt(draftFromAnswer(original.reply,parent))
+    const d=adapt({...draftFromAnswer(original.reply,parent),toolsUsed:[]})
     if(synthesis)setSelected(original.inputs)
     setAnswer(original.reply);setDraft(d);setMissing(missingFields(d));setForcedAI(true);setMode('review')
    }else if(draftId)throw new Error('This draft has expired or was already published. Start a new answer from the question.')
@@ -176,11 +178,15 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
   }
   if(value.length>48000){setError('Use a shorter reply, up to 48,000 characters.');return}
   if(unableToVerify(value)){
+   if(parent?.requiredTools?.includes('CellGemma')){
+    setError('This answer could not be verified. Only publish after using CellGemma and checking the sources.')
+    return
+   }
    setError('The assistant couldn’t verify a source. Try the prompt with web search enabled or write a finding using a study you’ve checked.')
    return
   }
   if(hasWork&&!window.confirm('Replace the draft you have already started?'))return
-  const d=adapt(draftFromAnswer(value,parent))
+  const d=adapt({...draftFromAnswer(value,parent),toolsUsed:[]})
   setDraft(d);setAnswer(value);setMissing(missingFields(d));setForcedAI(true)
   setMode('review');setEdit(false);setError('')
  }
@@ -198,7 +204,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
   try{
    if(synthesis&&!prompt)throw new Error('Go back and select 2–12 published contributions.')
    const payload={...draft,inputs:synthesis?selected:[]}
-   normalize(payload,!!parent)
+   checkToolUse(parent?.requiredTools,normalize(payload,!!parent).toolsUsed)
    setBusy(true)
    await post({action:'publish',space,id:parent?.id||null,draft:payload,draftId})
    try{store.removeItem(key)}catch{}
@@ -240,6 +246,10 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  const fix=notDone.size===1&&notDone.has('sources')?'Add a study link to finish.':'Fill in the missing details before sharing.'
  return <Modal onClose={()=>{if(!busy)onClose()}} label={mode==='ask'?'Contribute':'Review your finding'} variant={mode==='ask'?'contribute':'review'}>
  <div ref={top} className="eyebrow">{subject} · {synthesis?'Synthesis':effortLabel(parent?.effort)}</div>
+ {parent?.requiredTools?.includes('CellGemma')&&<div className="tool-note">
+  <strong>CellGemma required</strong>
+  <p>Use <CellGemmaLink/> for this question. If you can’t run it, choose another question. Label any predictions clearly.</p>
+ </div>}
  {mode==='ask'?<>
   {synthesis?<><div className="given-question"><h2>Synthesize findings</h2></div>
   <p className="linked-to quiet">{q}</p>
@@ -298,7 +308,14 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
      {key!=='body'&&<b>{label}</b>}<p>{draft[key]}</p>
     </div>)}
   </div>
-  {draft.question.trim()&&<Depth value={draft.effort||'deep'} onChange={effort=>patch({effort})}/>}
+  {draft.question.trim()&&<>
+   <Depth value={draft.effort||'deep'} onChange={effort=>patch({effort})}/>
+   <RequireCellGemma value={draft.requiredTools} onChange={requiredTools=>patch({requiredTools})}/>
+  </>}
+  {(parent?.requiredTools?.includes('CellGemma')||!!draft.toolsUsed?.length)&&<label className="tool-choice">
+   <input type="checkbox" checked={!!draft.toolsUsed?.includes('CellGemma')} onChange={e=>patch({toolsUsed:e.target.checked?['CellGemma']:[]})}/>
+   <span>CellGemma was used for this finding<small>Check the actual run before publishing. Readers will see this as self-reported.</small></span>
+  </label>}
   {(edit||draft.report||missing.has('report'))&&(edit||missing.has('report')?<div className="field">
    <label htmlFor="draft-report">Full research report (optional)</label>
    <textarea id="draft-report" rows={8} maxLength={maxReport} value={draft.report||''} onChange={e=>patch({report:e.target.value})} placeholder="Include the evidence, contrasting results and search log. Refer to your sources by number, such as [1]."/>

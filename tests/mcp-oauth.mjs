@@ -102,6 +102,8 @@ for(const write of [false,true]){
  assert.equal(token.scope.includes('research:write'),write)
  const tools=(await json(resource,rpc(access,'tools/list'))).result.tools
  assert.equal(tools.length,6)
+ const requirement=tools.find(t=>t.name==='publish_question').inputSchema.properties.requiredTools
+ assert.deepEqual(requirement.items.enum,['CellGemma'])
  assert.equal(tools.find(t=>t.name===question.name).securitySchemes[0].scopes.length,2)
  const list=await json(resource,rpc(access,'tools/call',{name:'list_questions',arguments:{space:'ms'}}))
  assert.ok(!list.result.isError,JSON.stringify(list).slice(0,200))

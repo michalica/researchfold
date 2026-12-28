@@ -18,6 +18,12 @@ function quote(v){
  return "'"+v.replaceAll("'","''")+"'"
 }
 const statements=rows.map(row=>{
+ // Older exports predate the optional tool fields.
+ for(const field of ['required_tools','tools_used']){
+  if(!Object.hasOwn(row,field))row[field]='[]'
+  const value=JSON.parse(row[field])
+  assert(Array.isArray(value)&&value.length<=1&&value.every(tool=>tool==='CellGemma'))
+ }
  assert.equal(row.status,'published')
  assert(/^(relay:original|legacy:pending-[0-9]+)$/.test(row.author_id))
  assert.deepEqual(Object.keys(row).sort(),[...columns].sort())

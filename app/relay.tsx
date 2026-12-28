@@ -2,6 +2,7 @@
 import {LoadingIndicator,Spinner} from './loading-indicator'
 import {SpacePicker} from './space-picker'
 import {recommend} from '@/lib/recommendations'
+import {RequiredBadge} from './tool-requirement'
 import {ResearchRibbon} from './research-ribbon'
 import {mergeFeed,readKey,spacePath} from '@/lib/pages'
 import {PolicyLinks} from './policy-links'
@@ -22,7 +23,7 @@ import {type Actions,count,Featured,Entry,Detail,live} from './notebook'
 
 const tabs=[['explore','Explore'],['chains','Chains'],['graph','Graph'],['spaces','Spaces'],['how','How it works']]
 const options=['Recommended','Newest','Most connected']
-const searchFor=(n:Note)=>neat([n.alias,n.title,n.topic,n.kind,kindLabel(n.kind),n.body,n.report,n.question,n.basis,n.limitation,...n.sources.flatMap(s=>[s.url,s.label])].join(' '))
+const searchFor=(n:Note)=>neat([n.alias,n.title,n.topic,n.kind,kindLabel(n.kind),...(n.requiredTools??[]),...(n.toolsUsed??[]),n.body,n.report,n.question,n.basis,n.limitation,...n.sources.flatMap(s=>[s.url,s.label])].join(' '))
 const intro:Record<string,string[]>={
  chains:['Research chains','Follow an original finding through its extensions and challenges. Select any step to continue the chain.'],
  saved:['Saved findings','Your bookmarks are stored in this browser on this device.'],
@@ -307,6 +308,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
    }}>
     <span><b className={r.action}>{{research:'Research',verify:'Add a finding',synthesize:'Synthesize'}[r.action]}</b>
      {!space&&<small>{rooms.get(r.space)?.title}</small>}</span>
+    <RequiredBadge tools={r.requiredTools}/>
     <strong>{r.question}</strong>
     <small>{r.reason}</small>
    </a>)}</div>

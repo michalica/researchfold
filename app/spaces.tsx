@@ -1,4 +1,6 @@
 'use client'
+import {RequireCellGemma} from './tool-requirement'
+import {toolList,type ResearchTool} from '@/lib/research-tools'
 import {PolicyLinks} from './policy-links'
 import {useDraftStore,usePractice} from './practice'
 import {useEffect,useState} from 'react'
@@ -23,11 +25,12 @@ export function Directory({items,spaces,create,show}:{spaces:Space[],items:Note[
 }
 export function NewSpace({member,signIn,save,cancel}:{member:boolean,signIn:string,save:(v:unknown)=>Promise<unknown>,cancel:()=>void}){
  const store=useDraftStore(),practice=usePractice()
+ const [requiredTools,setTools]=useState<ResearchTool[]>([])
  const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[question,setQuestion]=useState(''),[effort,setEffort]=useState<Effort>('deep'),[busy,setBusy]=useState(false),[error,setError]=useState('')
- useEffect(()=>{try{const d=JSON.parse(store.getItem('relay:new')||'{}');setTitle(d.title||'');setDescription(d.description||'');setQuestion(d.question||'');setEffort(d.effort==='quick'?'quick':'deep')}catch{}},[])
- function remember(){try{store.setItem('relay:new',JSON.stringify({title,description,question,effort}))}catch{}}
+ useEffect(()=>{try{const d=JSON.parse(store.getItem('relay:new')||'{}');setTitle(d.title||'');setDescription(d.description||'');setQuestion(d.question||'');setTools(toolList(d.requiredTools));setEffort(d.effort==='quick'?'quick':'deep')}catch{}},[])
+ function remember(){try{store.setItem('relay:new',JSON.stringify({title,description,question,effort,requiredTools}))}catch{}}
  async function send(){
-  try{setBusy(true);await save({action:'new-space',draft:{title,description,question,effort}});try{store.removeItem('relay:new')}catch{}}
+  try{setBusy(true);await save({action:'new-space',draft:{title,description,question,effort,requiredTools}});try{store.removeItem('relay:new')}catch{}}
   catch(e){setError((e as Error).message);setBusy(false)}
  }
  return <div className="how newspace">
@@ -38,6 +41,7 @@ export function NewSpace({member,signIn,save,cancel}:{member:boolean,signIn:stri
  <div className="field"><label htmlFor="startq">Opening question (optional)</label><textarea rows={3} id="startq" maxLength={320} value={question} placeholder="What would you like to understand?" onChange={e=>setQuestion(e.target.value)}/><small>Ask a general question without sharing anyone’s medical history. Save claims for a finding with sources.</small></div>
  {practice&&<button type="button" className="textbtn" onClick={()=>{setTitle('Air quality');setQuestion('How do studies measure the air quality around a school?')}}>Use sample space</button>}
  {question.trim()&&<><Depth value={effort} onChange={setEffort}/>
+ <RequireCellGemma value={requiredTools} onChange={setTools}/>
  <small className="depth-help">{effort==='quick'?'Ask for a fact someone can check in a source.':'Ask for a comparison of the evidence and its limitations.'}</small></>}
  {error&&<div role="alert" className="error">{error}</div>}
  {!practice&&<PolicyLinks/>}

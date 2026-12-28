@@ -1,4 +1,6 @@
 'use client'
+import {RequireCellGemma} from './tool-requirement'
+import {toolList,type ResearchTool} from '@/lib/research-tools'
 import {PolicyLinks} from './policy-links'
 import {useDraftStore,usePractice} from './practice'
 import {useEffect,useState} from 'react'
@@ -19,12 +21,14 @@ export function QuestionForm({parent,member,space,subject,signIn,close,submit}:P
  const store=useDraftStore(),practice=usePractice()
  const key='relay:ask:'+space+':'+(parent?.id||'root')
  const [question,setQuestion]=useState(''),[effort,setEffort]=useState<Effort>('deep')
+ const [requiredTools,setTools]=useState<ResearchTool[]>([])
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const [ready,setReady]=useState(false)
  useEffect(()=>{
   try{
    const d=JSON.parse(store.getItem(key)||'{}')
    setQuestion(d.question||'')
+   setTools(toolList(d.requiredTools))
    setEffort(d.effort==='quick'?'quick':'deep')
   }catch{}
   setReady(true)
@@ -32,14 +36,14 @@ export function QuestionForm({parent,member,space,subject,signIn,close,submit}:P
  useEffect(()=>{
   if(!ready)return
   try{
-   if(question.trim())store.setItem(key,JSON.stringify({question,effort}))
+   if(question.trim())store.setItem(key,JSON.stringify({question,effort,requiredTools}))
    else store.removeItem(key)
   }catch{}
- },[ready,key,question,effort])
+ },[ready,key,question,effort,requiredTools])
  async function send(){
   try{
    setBusy(true)
-   await submit({action:'ask',space,id:parent?.id||null,draft:{question,effort}})
+   await submit({action:'ask',space,id:parent?.id||null,draft:{question,effort,requiredTools}})
    try{store.removeItem(key)}catch{}
   }catch(e){setError((e as Error).message);setBusy(false)}
  }
@@ -52,6 +56,7 @@ export function QuestionForm({parent,member,space,subject,signIn,close,submit}:P
  {practice&&<button type="button" className="textbtn" onClick={()=>setQuestion(effort==='quick'?'Which section of the protocol defines the scan interval?':'Could the two scan schedules be compared over the same length of time?')}>Use sample question</button>}
  <Depth value={effort} onChange={setEffort}/>
  <small className="depth-help">{effort==='quick'?'Ask for a fact someone can check in a source.':'Ask someone to compare studies and look for contrary evidence.'} Multiple people can answer.</small>
+ <RequireCellGemma value={requiredTools} onChange={setTools}/>
 
  {error&&<div role="alert" className="error">{error}</div>}
  {!practice&&<PolicyLinks/>}

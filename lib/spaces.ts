@@ -1,3 +1,4 @@
+import {toolList} from './research-tools'
 export type Space = {id:string,title:string,description:string,canArchive?:boolean}
 
 export function spaceFields(value:unknown){
@@ -14,7 +15,8 @@ export function spaceFields(value:unknown){
  const title=field(draft.title,'space name',3,50)
  if(['multiple sclerosis','ms','sclerosis multiplex','archived space'].includes(title.toLowerCase()))
   throw Error('That space name is reserved.')
- return {title,description:field(draft.description,'description',1,320,true),
-  question:field(draft.question,'opening question',10,320,true),
+ const question=field(draft.question,'opening question',10,320,true)
+ return {title,requiredTools:question?toolList(draft.requiredTools):[],description:field(draft.description,'description',1,320,true),
+  question,
   effort:draft.effort==='quick'?'quick' as const:'deep' as const}
 }

@@ -783,3 +783,11 @@ dialog.review{width:608px}
 .mcp-endpoint{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px 12px;margin:10px 0;padding:13px;border-radius:10px;background:var(--faint)}
 .mcp-endpoint code{width:100%;user-select:all;color:var(--deep);font-size:.9rem}
 .mcp-endpoint small{align-self:center}
+
+.tool-choice{display:flex;align-items:flex-start;gap:10px;padding:12px 0;font-weight:600;cursor:pointer}
+.tool-choice input[type=checkbox]{width:17px;height:17px;margin:3px 0 0;flex:none;accent-color:var(--green)}
+.tool-choice small,.tool-disclosure{display:block;color:var(--sub);font-weight:400;font-size:.88rem;margin-top:3px;line-height:1.45}
+.tool-required{display:inline-flex;align-self:flex-start;border-radius:6px;padding:3px 8px;margin:6px 0;font-size:.82rem;font-weight:600;color:#51408c;background:#f1edff}
+.tool-note{padding:14px 16px;margin-block:12px;background:var(--faint);border-radius:12px}
+.tool-note p{font-size:.92rem;margin:5px 0}
+.tool-note a,.tool-guide a{display:inline}

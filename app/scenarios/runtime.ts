@@ -1,3 +1,4 @@
+import {toolList,checkToolUse} from '@/lib/research-tools'
 import {spaceFields} from '@/lib/spaces'
 import type {Practice} from '../practice'
 import {type Note,type Snapshot,type Draft,chainFor,evidenceFor,normalize,reasons,topics} from '@/lib/model'
@@ -47,10 +48,10 @@ export function makePractice(story:Story):Practice{
   }
   if(id&&parent?.status!=='published')throw Error('This finding is no longer available.')
   if(action==='new-space'){
-   const {title,description,question,effort}=spaceFields(draft)
+   const {title,description,question,effort,requiredTools}=spaceFields(draft)
    if(state.spaces?.some(s=>s.title.toLowerCase()===title.toLowerCase()))throw Error('That space already exists.')
    state={...state,spaces:[...(state.spaces??[]),{id:key,title,description,canArchive:true}]}
-   if(question)insert({...questionNote(key+'-opening',null,question,effort,now,key),topic:'Evidence'})
+   if(question)insert({...questionNote(key+'-opening',null,question,effort,now,key),requiredTools,topic:'Evidence'})
    return {id:key}
   }
   if(action==='ask'||action==='publish'){
@@ -61,9 +62,10 @@ export function makePractice(story:Story):Practice{
      if(question.length<10||question.length>340)throw Error('Use 10–340 characters for your question.')
      if(/https?:|@|[<>]/i.test(question))throw Error('Enter a question without personal details or links.')
      if(state.items.some(n=>n.space===space&&n.status==='published'&&n.question.toLowerCase()===question.toLowerCase()))throw Error('This question already exists. Try a different question.')
-     return insert({...questionNote(key,id,question,draft.effort||'deep',now,space),topic:parent&&topics.some(t=>t===parent.topic)?parent.topic:'Evidence'})
+     return insert({...questionNote(key,id,question,draft.effort||'deep',now,space),requiredTools:toolList(draft.requiredTools),topic:parent&&topics.some(t=>t===parent.topic)?parent.topic:'Evidence'})
    }
    const fields=normalize(draft,!!parent)
+   checkToolUse(parent?.requiredTools,fields.toolsUsed)
    if(parent&&fields.kind==='Synthesis'){
      const allowed=new Set(evidenceFor(parent,state.items).map(n=>n.id))
      if(fields.inputs.some(i=>!allowed.has(i)))throw Error('Use published contributions from this chain.')

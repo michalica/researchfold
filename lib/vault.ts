@@ -27,6 +27,8 @@ export function vault(notes:Note[],origin:string,space='ms'){
   const parent=n.parent?byID.get(n.parent):null
   const inputs=n.inputs.map(id=>byID.get(id)).filter((x):x is Note=>!!x)
   add(key(n),[front,'# '+safe(n.title),'> This is not medical advice. Discuss decisions about your care with a qualified healthcare professional.',parent?'Builds on '+link(parent):n.parent?'Earlier contribution unavailable.':'Starting point',
+  n.requiredTools?.length&&'Required for this question · '+n.requiredTools.join(', '),
+  n.toolsUsed?.length&&'Tools used (self-reported) · '+n.toolsUsed.join(', '),
   !isTask(n)&&safe(n.body),!isTask(n)&&n.limitation&&'## Limitations\n\n'+safe(n.limitation),
   n.report&&'## Full research report\n\n'+safe(n.report),
   n.inputs.length?'## Contributions used in this synthesis\n\n'+list(inputs)+(inputs.length<n.inputs.length?'\n\nSome contributions are unavailable.':''):'',

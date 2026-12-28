@@ -1,3 +1,4 @@
+import {toolList,type ResearchTool} from './research-tools'
 import type {Space} from './spaces'
 import {prioritize} from './synthesis'
 import {parseEffort,parseModel} from './workload'
@@ -36,9 +37,9 @@ export function questionQueue(items:Note[],effort='all',context=items){
  return items.filter(n=>n.status==='published'&&n.question&&(effort==='all'||n.effort===effort))
   .sort((a,b)=>(a.card?.answers??counts.get(a.id)??0)-(b.card?.answers??counts.get(b.id)??0))
 }
-export type Note={hasReport?:boolean,card?:{chain:number,answers:number,links:number,inputs:number,quick:number},modelUsed?:string,effortUsed?:string,viaMcp:boolean,effort:Effort,report:string,inputs:string[],space:string,basis:string,assisted:boolean,id:string,parent:string|null,title:string,topic:string,kind:string,alias:string,created:number,body:string,limitation:string,question:string,sources:Source[],original:boolean,mine:boolean,status:string}
+export type Note={requiredTools?:ResearchTool[],toolsUsed?:ResearchTool[],hasReport?:boolean,card?:{chain:number,answers:number,links:number,inputs:number,quick:number},modelUsed?:string,effortUsed?:string,viaMcp:boolean,effort:Effort,report:string,inputs:string[],space:string,basis:string,assisted:boolean,id:string,parent:string|null,title:string,topic:string,kind:string,alias:string,created:number,body:string,limitation:string,question:string,sources:Source[],original:boolean,mine:boolean,status:string}
 export type Snapshot={recommendations?:import('./recommendations').Recommendation[],spaces?:Space[],webSession?:boolean,readKey?:string,scope?:string,feed?:string[],cursor?:string,items:Note[], member:boolean,admin:boolean,flags:{entry:string,reason:string}[]}
-export type Draft={modelUsed?:string,effortUsed?:string,effort?:Effort,report?:string,inputs?:string[],basis:string,assisted:boolean,title:string,topic:string,kind:string,body:string,limitation:string,question:string,sources:string[]}
+export type Draft={requiredTools?:ResearchTool[],toolsUsed?:ResearchTool[],modelUsed?:string,effortUsed?:string,effort?:Effort,report?:string,inputs?:string[],basis:string,assisted:boolean,title:string,topic:string,kind:string,body:string,limitation:string,question:string,sources:string[]}
 export const neat=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
 export function makeSource(raw:string):Source {
   const clean=raw.trim().replace(/^doi:\s*/i,'').replace(/^pmid:\s*/i,'')
@@ -76,7 +77,8 @@ export function normalize(raw:Draft,follow:boolean) {
  const modelUsed=parseModel(raw.modelUsed),effortUsed=parseEffort(raw.effortUsed)
  if(raw.modelUsed&&(typeof raw.modelUsed!=='string'||(raw.modelUsed.trim()&&!modelUsed)))throw new Error('Enter just the AI model name or leave it blank.')
  if(raw.effortUsed&&(typeof raw.effortUsed!=='string'||(raw.effortUsed.trim()&&!effortUsed)))throw new Error('Choose a listed AI effort or leave it blank.')
- return {modelUsed,effortUsed,assisted:raw.assisted===true||!!modelUsed||!!effortUsed,basis:raw.basis,topic:raw.topic,kind:raw.kind,title,body,limitation,question,sources,report,inputs,effort:raw.effort==='quick'?'quick':'deep'}
+ const requiredTools=question?toolList(raw.requiredTools):[],toolsUsed=toolList(raw.toolsUsed)
+ return {requiredTools,toolsUsed,modelUsed,effortUsed,assisted:!!toolsUsed.length||raw.assisted===true||!!modelUsed||!!effortUsed,basis:raw.basis,topic:raw.topic,kind:raw.kind,title,body,limitation,question,sources,report,inputs,effort:raw.effort==='quick'?'quick':'deep'}
 }
 export function rootOf(note:Note,byId:Map<string,Note>){
  const seen=new Set<string>()

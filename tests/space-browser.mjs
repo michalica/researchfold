@@ -14,6 +14,7 @@ writeFileSync(root+'/style.css',css)
 await build({
  stdin:{contents:`
  import {createRoot} from 'react-dom/client'
+ import {RequireCellGemma} from './app/tool-requirement'
  import {Depth} from './app/questions'
  import {LoadingIndicator} from './app/loading-indicator'
  import Canvas from './app/scenarios/preview/canvas'
@@ -67,11 +68,15 @@ await build({
   const panel=document.createElement('div')
   panel.style.width='min(310px,100%)'
   document.body.append(panel)
-  createRoot(panel).render(<><Depth value="quick" onChange={()=>{}}/><LoadingIndicator label="Loading notebook…"/></>)
+  createRoot(panel).render(<><Depth value="quick" onChange={()=>{}}/><RequireCellGemma value={[]} onChange={v=>panel.dataset.tools=v.join(',')}/><LoadingIndicator label="Loading notebook…"/></>)
   await tick()
   const depth=panel.querySelector('.depth')
   check(depth.textContent.includes('Quick research')&&depth.textContent.includes('Deep research'),'research labels')
   check(depth.scrollWidth<=depth.clientWidth+1,'depth overflow')
+  const tool=panel.querySelector('.tool-choice input')
+  check(!tool.checked&&panel.scrollWidth<=panel.clientWidth+1,'tool default and layout')
+  tool.click()
+  check(panel.dataset.tools==='CellGemma','required tool selection')
   const icon=panel.querySelector('[role=status] .research-spinner')
   check(icon.getBoundingClientRect().width>0&&icon.getAttribute('aria-hidden')==='true','loading indicator')
   check(getComputedStyle(icon).animationName===(matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'research-orbit'),'spinner motion')

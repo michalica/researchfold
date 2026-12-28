@@ -7,6 +7,7 @@ import {resource} from '@/lib/mcp-endpoints.mjs'
 import {copyText} from '@/lib/research'
 import {usePractice} from './practice'
 import {type Actions} from './notebook'
+import {CellGemmaLink} from './tool-requirement'
 import {SizeTag} from './workload'
 
 function Try({id,children}:{id:string,children:string}){
@@ -47,6 +48,12 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
   <section><h2>Check the evidence</h2><p>Sign in to contribute. Choose <b>Help answer</b> or <b>Add a finding</b>. Preview the prompt, then copy it into your assistant or open ChatGPT or Claude. For a deep search, turn on research mode if available. Already have evidence? Choose <b>Write it myself</b>.</p></section>
   <section><h2>Share what you found</h2><p>Paste the whole reply. Researchfold separates the finding, limitations, report and sources. Open the links, correct any mistakes and remove private details. Check the optional AI details, then publish.</p></section>
  </div>
+ <details className="tool-guide">
+  <summary>What does “CellGemma required” mean?</summary>
+  <p>CellGemma is a model from Google that predicts how cells may respond to a change. When you ask a question, select <b>Require CellGemma</b> only if the answer needs a prediction from that model.</p>
+  <p>For a marked question, use <CellGemmaLink/> for the finding or synthesis. The prompt tells your assistant to use the model. Researchfold does not run it for you. If you or your assistant can’t run it, choose another question.</p>
+  <p>Before publishing, confirm that CellGemma was used. Describe what it predicted separately from what researchers observed. The label is self-reported. Researchfold does not verify the run.</p>
+ </details>
  <section className="how-example">
   <span className="eyebrow">Practice example · MRI screening</span>
   <h2>Did everyone in ORATORIO-HAND need two new MRI scans?</h2>

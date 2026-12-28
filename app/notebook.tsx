@@ -3,6 +3,7 @@ import {SizeTag} from './workload'
 import {entrySize,workSize,questionSize,defaultSelection,reported,type Size} from '@/lib/workload'
 import {usePractice} from './practice'
 import {Bookmark,BookOpen,Link2,GitFork,FlaskConical,ChartNoAxesCombined,FileText,Lightbulb,Plus,Scale,BookOpenCheck,Sparkles,Microscope,GitBranch,Check,CircleHelp,Download,ChevronDown,ExternalLink} from 'lucide-react'
+import {RequiredBadge,ToolDisclosure} from './tool-requirement'
 import {kindLabel,nextWork,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
 export type Actions={
  graph:(n:Note)=>void
@@ -38,7 +39,8 @@ export function Entry({n,all,a,mode,spaceLink}:{n:Note,all:Note[],a:Actions,mode
  return <article className="entry">
   {spaceLink}
   <div className="entry-top">{task&&!group?<Badge kind={effortLabel(n.effort)} size={questionSize(n.effort)}/>:group?<span className="badge green"><GitFork size={15}/>Research chain</span>:<Badge kind={n.kind} size={entrySize(n,all)}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span><Save n={n} a={a}/></div>
-  <a className="summary" href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n,group)}}}>
+  <RequiredBadge tools={n.requiredTools}/>
+  <a className="summary"  href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n,group)}}}>
    <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'finding')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>
    {!qs&&t>=0&&<div className={'tile t'+t} aria-hidden="true"/>}
   </a>
@@ -105,6 +107,8 @@ export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(nam
  <div className="entry-top"><Badge kind={task?effortLabel(n.effort):n.kind} size={entrySize(n,all)}/><span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span>
  <button className="bare share" title="Copy link" aria-label="Copy link" onClick={()=>a.share(n)}><Link2 size={20}/></button>{live(n)&&<Save n={n} a={a}/>}</div>
  <h1>{n.title}</h1>
+ {task&&<RequiredBadge tools={n.requiredTools}/>}
+ <ToolDisclosure tools={n.toolsUsed}/>
  {live(n)?<>
  <div className="by"><Byline n={n}/><span>{n.basis}</span><span>Not peer reviewed</span>{reported(n)&&<span className="reported-ai">Contributor reported · {reported(n)}</span>}</div>
  <div role="note" className="care-note"><strong>This is not medical advice.</strong> Talk to a qualified healthcare professional before making decisions about your care.</div>
@@ -115,7 +119,7 @@ export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(nam
  <Related label="Contributions used in this synthesis" rows={inputs} a={a}/>
  {!!n.sources.length&&<><h3 className="sourcetitle"><BookOpen size={19}/>Sources</h3><SourceList n={n}/></>}
  <section className="questionbox">
- {n.question&&!task&&<><span className="eyebrow">Question · {effortLabel(n.effort)} <SizeTag size={questionSize(n.effort)}/></span><h2>{n.question}</h2></>}
+ {n.question&&!task&&<><span className="eyebrow">Question · {effortLabel(n.effort)} <SizeTag size={questionSize(n.effort)}/></span><h2>{n.question}</h2><RequiredBadge tools={n.requiredTools}/></>}
  {n.question?<p className="answer-count">{count(answers.length,'finding')} · {count(links.size,'distinct source link')} · Open for more findings</p>:<h2>Where should this research go next?</h2>}
  {guidance.synthesisReason&&<p className="synthesis-note">{guidance.work==='synthesis'&&<b>{guidance.synthesisPriority==='high'?'High priority for synthesis. ':guidance.synthesisPriority==='low'?'Optional comparison. ':'Suggested synthesis. '}</b>}{guidance.synthesisReason}</p>}
  <div className="actions">
@@ -129,6 +133,7 @@ export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(nam
  {answers.length>1&&<small>Different links may describe the same study. Check which data each finding uses.</small>}
  {answers.map(x=><article key={x.id} className="response">
  <div className="response-head"><Badge kind={x.kind} size={entrySize(x,all)}/><Byline n={x}/></div>
+ <ToolDisclosure tools={x.toolsUsed}/>
  {reported(x)&&<small className="reported-ai">Contributor reported · {reported(x)}</small>}
  <button onClick={()=>a.open(x)}>{x.title}</button>
  {x.body!==x.title&&<p>{x.body}</p>}

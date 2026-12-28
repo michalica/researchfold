@@ -709,3 +709,58 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  assert.equal(recommend(notes)[0].id,'old')
  console.log('PASS | Research, verify and synthesize across branches, coverage, new findings and withdrawals.')
 }
+
+// Synthetic tool declarations only. No external model calls.
+{
+ const owner={uid:'tool-fixture',admin:false}
+ const requiredTools=['CellGemma']
+ const room=await update(db,owner,{action:'new-space',draft:{title:'Tool disclosure fixture',question:'Which entries need a review?',requiredTools}})
+ const space=room.id
+ const opening=(await snapshot(db,owner,{mode:'space',space})).items[0]
+ assert.deepEqual(opening.requiredTools,requiredTools)
+ const args={space,effort:'quick',question:'Which records are described in the first table?',requiredTools}
+ assert.ok((await invoke('publish_question',{...args,requiredTools:['unsupported']},owner)).isError)
+ const posted=await tool('publish_question',args,owner)
+ assert.deepEqual(posted.requiredTools,requiredTools)
+ const list=await tool('list_questions',{space},owner)
+ assert.equal(list.total,2)
+ for(const n of [...list.questions,...list.recommendations])assert.deepEqual(n.requiredTools,requiredTools)
+ const {webSnapshot}=await import('../lib/repository')
+ let home=await webSnapshot(db,null,'feed=1')
+ while(home.cursor&&!home.items.some(n=>n.id===posted.id))home=await webSnapshot(db,null,'feed=1',home.cursor)
+ assert.deepEqual(home.items.find(n=>n.id===posted.id).requiredTools,requiredTools)
+ const getBrief=async(id,inputs)=>tool('research_prompt',{id,inputs},owner)
+ for(const id of [posted.id,opening.id]){
+  const brief=await getBrief(id)
+  assert.deepEqual(brief.requiredTools,requiredTools)
+  assert.match(brief.prompt,/https:\/\/huggingface.co\/google\/cellgemma-e4b/)
+  assert.match(brief.prompt,/Never simulate a run/)
+  assert.ok(brief.prompt.includes(id===posted.id?'Tools used:':'[TOOLS USED]'))
+ }
+ const publish=reply=>({id:posted.id,reply})
+ for(const claim of ['Model: CellGemma','Tools used: none','Tools used: CellGemma unavailable']){
+  const denied=await invoke('publish_research',publish(quick.replace('Sources:',claim+'\nSources:')),owner)
+  assert.ok(denied.isError)
+  assert.match(denied.content[0].text,/CellGemma is required/)
+ }
+ const web={action:'publish',space,id:posted.id,draft:{...parseReply(quick,null),kind:'Quick answer'}}
+ await assert.rejects(update(db,owner,web),/CellGemma is required/)
+ const answer=await tool('publish_research',publish(quick.replace('Sources:','Tools used: CellGemma\nSources:')),owner)
+ const entry=(await tool('read_branch',{id:answer.id},owner)).entry
+ assert.deepEqual(entry.toolsUsed,requiredTools)
+ assert.deepEqual(entry.requiredTools,[])
+ const second=await update(db,owner,{...web,draft:{...web.draft,body:'Separate fixture finding.',toolsUsed:requiredTools,question:'Which records should be checked next?',requiredTools}})
+ assert.deepEqual((await getBrief(second.id)).requiredTools,requiredTools)
+ const inputs=[answer.id,second.id]
+ assert.match((await getBrief(posted.id,inputs)).prompt,/CellGemma required/)
+ assert.ok((await invoke('publish_research',{...publish(report),inputs},owner)).isError)
+ const disclosed=report.replace('[REPORT]','[TOOLS USED]\nCellGemma\n[REPORT]')
+ const combined=await tool('publish_research',{...publish(disclosed),inputs},owner)
+ assert.deepEqual(combined.toolsUsed,requiredTools)
+ assert.deepEqual((await getBrief(combined.id)).requiredTools,[])
+ const plain=await tool('publish_question',{space,effort:'quick',question:'What is in the second table?'},owner)
+ assert.ok(!(await getBrief(plain.id)).prompt.includes('CellGemma required'))
+ await update(db,owner,{action:'withdraw',id:answer.id})
+ assert.equal(base.prepare('SELECT tools_used FROM findings WHERE id=?').get(answer.id).tools_used,'[]')
+ console.log('PASS | Optional CellGemma requirements, web and MCP disclosures, prompts, synthesis and withdrawal.')
+}
