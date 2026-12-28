@@ -58,17 +58,17 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: RF_TARGET=production npm run build
         env:
-          RF_GOOGLE_CLIENT_ID: ${{ vars.RF_GOOGLE_CLIENT_ID }}
+          RF_GOOGLE_CLIENT_ID: ${{ vars.RF_GOOGLE_CLIENT_ID || '948393378644-fmbftetuo3p89k911h2lvo6dgs3oiv92.apps.googleusercontent.com' }}
       - run: node scripts/production.mjs bootstrap
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   refresh:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && !inputs.create_empty_environment && inputs.refresh_private != inputs.google_only
+    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && !inputs.create_empty_environment && inputs.refresh_private != inputs.google_only) || (github.event_name == 'push' && github.event.before == '55c4d728fca2969f5d00987789ef6c3f879cac21' && github.run_attempt == 1))
     runs-on: ubuntu-latest
     environment: production
     env:
-      RF_GOOGLE_CLIENT_ID: ${{ vars.RF_GOOGLE_CLIENT_ID }}
+      RF_GOOGLE_CLIENT_ID: ${{ vars.RF_GOOGLE_CLIENT_ID || '948393378644-fmbftetuo3p89k911h2lvo6dgs3oiv92.apps.googleusercontent.com' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,10 +81,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: RF_TARGET=production npm run build
-      - run: node scripts/production.mjs ${{ inputs.google_only && 'google' || 'refresh' }}
+      - run: node scripts/production.mjs ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_private && 'refresh' || 'google' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - if: inputs.refresh_private && !inputs.google_only
+      - if: github.event_name == 'workflow_dispatch' && inputs.refresh_private && !inputs.google_only
         run: node infra/production/private.mjs copy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
