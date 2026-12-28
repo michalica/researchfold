@@ -28,3 +28,22 @@ jobs:
         run: node scripts/mcp-smoke.mjs
         env:
           RF_TARGET: production
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check public addresses and mobile routing
+        shell: bash
+        run: |
+          for host in researchfold.com www.researchfold.com; do
+            for type in A AAAA; do
+              echo "DNS $host $type"
+              dig +short "$host" "$type" || true
+              curl -fsS --max-time 8 "https://dns.google/resolve?name=$host&type=$type" | jq -c '[.Answer[]?.data]' || true
+            done
+            for family in 4 6; do
+              echo "PROBE $host IPv$family"
+              curl -"$family" -sS --max-time 12 -o "$RUNNER_TEMP/rf-body" -D "$RUNNER_TEMP/rf-head" -w 'Result %{response_code} %{remote_ip} %{redirect_url}\n' -A 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' "https://$host/" || continue
+              grep -iE '^(cf-ray|cross-origin-opener-policy|server):' "$RUNNER_TEMP/rf-head" || true
+              grep -Eio 'Edge IP Restricted|Error 1034|Researchfold' "$RUNNER_TEMP/rf-body" | sort -u || true
+            done
+          done
