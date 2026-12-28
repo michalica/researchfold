@@ -80,8 +80,6 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  const eligible=parent&&synthesis?evidenceFor(parent,notes):[]
  const [suggestion]=useState(()=>parent&&synthesis?nextWork(parent,notes):null)
  const [selected,setSelected]=useState<string[]>(()=>suggestion?.suggestedInputs??defaultSelection(parent,eligible))
- const recommended=suggestion?.suggestedInputs
- const showReason=suggestion?.synthesisReason&&(!recommended||recommended.length===selected.length&&recommended.every(id=>selected.includes(id)))
  const key=(practice?'relay:work4:':'relay:work5:'+scope+':')+space+':'+(parent?.id||'new')+(synthesis?':synthesis':'')+(draftId?':'+draftId:'')
  const available=topicList(space)
  const adapt=(d:Draft)=>adaptDraft(d,space,quick,synthesis)
@@ -228,7 +226,7 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
  const waiting=provider&&handoff!=='idle'
  const needsLink=handoff==='manual'||handoff==='ready'
  function chatHint(){
-  if(!usable)return synthesis?'Select 2–12 contributions from this chain.':'Enter at least 8 characters to see the prompt.'
+  if(!usable)return synthesis?'Select 2–12 related findings.':'Enter at least 8 characters to see the prompt.'
   if(practice)return provider?'Practice mode. Load a sample reply below to simulate a response from '+provider+'.':'Practice mode. Try a sample reply or paste your own. No assistant will be contacted.'
   if(!waiting){
    if(large)return <>Copy the prompt into your chat. If available, use <b>Deep research</b> in ChatGPT or <b>Research</b> in Claude.</>
@@ -251,9 +249,8 @@ export function Guide({parent,notes,manual,member,onClose,own,post,signIn,space,
   <p>Use <CellGemmaLink/> for this question. If you can’t run it, choose another question. Label any predictions clearly.</p>
  </div>}
  {mode==='ask'?<>
-  {synthesis?<><div className="given-question"><h2>Synthesize findings</h2></div>
+  {synthesis?<><div className="given-question"><h2>Compare findings</h2></div>
   <p className="linked-to quiet">{q}</p>
-  {showReason&&<p className="synthesis-note">{suggestion?.synthesisReason}</p>}
   <details className="picker" open={!usable||practice?.story==='synthesize'||practice?.story==='limit'||undefined}><summary>{selected.length} {selected.length===1?'contribution':'contributions'} selected <ChevronDown size={16}/></summary>
   {eligible.map(n=><label className="check" key={n.id}><input type="checkbox" checked={selected.includes(n.id)} disabled={selected.length>=12&&!selected.includes(n.id)} onChange={e=>{
     setSelected(e.target.checked?[...selected,n.id]:selected.filter(id=>id!==n.id));setProvider('');setError('')

@@ -1,14 +1,13 @@
 'use client'
-import {SizeTag} from './workload'
-import {entrySize,workSize,questionSize,defaultSelection,reported,type Size} from '@/lib/workload'
+import {reported} from '@/lib/workload'
 import {usePractice} from './practice'
 import {BookOpen,Link2,GitFork,FlaskConical,ChartNoAxesCombined,FileText,Lightbulb,Plus,Scale,BookOpenCheck,Sparkles,Microscope,GitBranch,Check,CircleHelp,Download,ChevronDown,ExternalLink} from 'lucide-react'
 import {RequiredBadge,ToolDisclosure} from './tool-requirement'
-import {kindLabel,nextWork,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
+import {kindLabel,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
 export type Actions={
  graph:(n:Note)=>void
  signIn:string|null
- ask:(n:Note|null)=>void,synthesize:(n:Note)=>void,open:(n:Note,chain?:boolean)=>void,write:(n:Note|null,manual?:boolean)=>void,share:(n:Note)=>void
+ ask:(n:Note|null)=>void,synthesize:(n:Note)=>void,open:(n:Note,target?:"chain"|"question")=>void,write:(n:Note|null,manual?:boolean)=>void,share:(n:Note)=>void
 }
 export const live=(n:Note)=>n.status==='published'
 export const count=(n:number,s:string)=>n+' '+(n===1?s:s==='entry'?'entries':s+'s')
@@ -18,7 +17,7 @@ export function KindIcon({kind,size=15}:{kind:string,size?:number}){
  const I=kind==='Quick research'?CircleHelp:kind==='Synthesis'?GitFork:kind==='Deep research'?Microscope:kind==='Hypothesis'?Lightbulb:kind==='Challenges'?Scale:kind==='Study summary'?BookOpen:kind==='Analysis'?ChartNoAxesCombined:kind==='Extends'?GitBranch:kind==='Supports'?Check:kind==='Replicates'?BookOpenCheck:FlaskConical
  return <I size={size} strokeWidth={2}/>
 }
-export function Badge({kind,size}:{kind:string,size?:Size}){return <span title={relationHelp[kind]} className={'badge '+(colors[kind]||'gray')}><KindIcon kind={kind}/>{kindLabel(kind)}<SizeTag size={size}/></span>}
+export function Badge({kind}:{kind:string}){return <span title={relationHelp[kind]} className={'badge '+(colors[kind]||'gray')}><KindIcon kind={kind}/>{kindLabel(kind)}</span>}
 function tile(n:Note){
  if(isTask(n))return -1
  return ['MRI & imaging','Hand function','Myelin repair','Biomarkers','Treatment','Progression'].indexOf(n.topic)
@@ -34,15 +33,15 @@ export function Entry({n,all,a,mode,spaceLink}:{n:Note,all:Note[],a:Actions,mode
  const answerCount=n.card?.answers??answers.length
  return <article className="entry">
   {spaceLink}
-  <div className="entry-top">{task?<Badge kind={effortLabel(n.effort)} size={questionSize(n.effort)}/>:<Badge kind={n.kind} size={entrySize(n,all)}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span></div>
+  <div className="entry-top">{task?<Badge kind={effortLabel(n.effort)}/>:<Badge kind={n.kind}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span></div>
   <RequiredBadge tools={n.requiredTools}/>
   <a className="summary"  href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n)}}}>
    <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'finding')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>
    {!qs&&t>=0&&<div className={'tile t'+t} aria-hidden="true"/>}
   </a>
   <div className="meta"><Byline n={n}/>{!!refs.size&&<button className="source-count" onClick={()=>a.open(n)}><FileText size={16}/>{count(refs.size,'source')}</button>}
-   {!task&&ext>0?<button onClick={()=>a.open(n,true)}><GitFork size={17}/>{count(length,'entry')} in chain</button>:null}
-   {a.signIn?<button className="take" onClick={()=>a.open(n)}>{task?'View question':'Read finding'}</button>:<button className="take" onClick={()=>n.question?a.write(n):a.ask(n)}>{!n.question?'Ask a question':answerCount?'Add a finding':'Help answer'}</button>}
+   {!task&&ext>0?<button onClick={()=>a.open(n,'chain')}><GitFork size={17}/>{count(ext,'related post')}</button>:null}
+   {a.signIn?<button className="take" onClick={()=>a.open(n)}>{task?'View question':'Read finding'}</button>:<button className="take" onClick={()=>n.question?a.write(n):a.ask(n)}>{!n.question?'Add follow-up question':answerCount?'Answer this question':'Help answer'}</button>}
   </div>
  </article>
 }
@@ -59,12 +58,12 @@ export function Featured({all,a,space,go}:{all:Note[],a:Actions,space:string,go:
  const active=path.length>=2
  return <aside className="rail">
  {active&&<section className="panel featured">
-   <h3><GitFork size={21} color="var(--green)"/>Featured chain</h3>
+   <h3><GitFork size={21} color="var(--green)"/>Featured research</h3>
    <div className="timeline">{path.map((n,i)=><button onClick={()=>a.open(n)} key={n.id}>
     <span className={'node '+colors[n.kind]}><KindIcon kind={n.kind} size={16}/></span>
     <div><b className={colors[n.kind]}>{isTask(n)?effortLabel(n.effort):kindLabel(n.kind)}</b><span>{n.title}</span></div>
    </button>)}</div>
-   <button className="btn full" onClick={()=>a.open(path[0],true)}><GitBranch size={17}/>View full chain</button>
+   <button className="btn full" onClick={()=>a.open(path[0],'chain')}><GitBranch size={17}/>View related research</button>
  </section>}
  <section className="panel begin">
  <h3>How to contribute</h3>
@@ -76,32 +75,71 @@ export function Featured({all,a,space,go}:{all:Note[],a:Actions,space:string,go:
 }
 function Branches({node,all,chosen,a,level}:{node:Note,all:Note[],chosen:Note,a:Actions,level:number}){
  const children=all.filter(x=>x.parent===node.id)
- return <li><button className={'treeitem '+(node.id===chosen.id?'selected':'')} onClick={()=>a.open(node)}>
-  <span className={'node '+colors[node.kind]}><KindIcon kind={node.kind} size={15}/></span>
-  <span><b className={colors[node.kind]}>{isTask(node)?effortLabel(node.effort):kindLabel(node.kind)}</b><span>{node.title}</span></span>
- </button>{!!children.length&&<ul className={level>=3?'flat':''}>{children.map(c=><Branches key={c.id} node={c} chosen={chosen} all={all} a={a} level={level+1}/>)}</ul>}</li>
+ const current=node.id===chosen.id
+ const label=isTask(node)?'Question':node.kind==='Synthesis'?'Synthesis':'Finding'
+ const embedded=live(node)&&!isTask(node)&&!!node.question.trim()
+ const renderChildren=(rows:Note[],depth:number)=>rows.length>0&&<ul className={depth>=4?'flat':''}>
+  {rows.map(c=><Branches key={c.id} node={c} chosen={chosen} all={all} a={a} level={depth+1}/>)}
+ </ul>
+ return <li><button className={'treeitem '+(current?'selected':'')} aria-current={current?'page':undefined} onClick={()=>a.open(node)}>
+  <span><b>{label}{current?' · You’re here':''}</b><span>{node.title}</span></span>
+ </button>
+ {embedded?<ul className={level>=4?'flat':''}>
+  <li><button className="treeitem tree-question" onClick={()=>a.open(node,'question')}>
+   <span><b>Question</b><span>{node.question}</span></span>
+  </button>
+  {renderChildren(children.filter(x=>!isTask(x)),level+1)}</li>
+  {children.filter(isTask).map(c=><Branches key={c.id} node={c} chosen={chosen} all={all} a={a} level={level+1}/>)}
+ </ul>:renderChildren(children,level)}
+ </li>
 }
 function SourceList({n}:{n:Note}){
  return <div className="sources">{n.sources.map((s,i)=><a href={s.url} target="_blank" key={s.url} rel="noreferrer noopener nofollow ugc"><span>[{i+1}] {s.label}</span><ExternalLink size={16}/></a>)}</div>
 }
+function FollowUp({row,total,a}:{row:Note,total:number,a:Actions}){
+ return <div className="follow-up">
+  <div><div className="eyebrow">Follow-up question</div>
+   <button className="follow-title" onClick={()=>a.open(row,isTask(row)?undefined:'question')}>{row.question}</button>
+   <div className="follow-meta">{effortLabel(row.effort)} · {total?count(total,'finding'):'No findings yet'}<RequiredBadge tools={row.requiredTools}/></div>
+  </div>
+  <button className="btn small" onClick={()=>total?a.open(row,isTask(row)?undefined:'question'):a.write(row)}>{total?'Explore':'Help answer'}</button>
+ </div>
+}
 function Related({label,rows,a}:{label:string,rows:Note[],a:Actions}){
  if(!rows.length)return null
- return <section className="follow"><h3>{label}</h3>{rows.map(x=><button key={x.id} onClick={()=>a.open(x)}><Badge kind={isTask(x)?effortLabel(x.effort):x.kind}/><b>{x.title}</b></button>)}</section>
+ return <section className="follow"><h3>{label}</h3>{rows.map(x=><button key={x.id} onClick={()=>a.open(x)}><b>{x.title}</b></button>)}</section>
 }
 export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(name:string)=>void,admin:boolean}){
  const practice=usePractice()
  const path=chainFor(n,all),root=path.find(x=>!x.parent)??path[0],above=path.find(x=>x.id===n.parent),children=path.filter(x=>x.parent===n.id&&live(x))
  const answers=directAnswers(n,all)
- const links=new Set(answers.flatMap(x=>x.sources.map(s=>s.url)))
+ // A follow-up can be embedded in an answer or posted separately.
+ const counts=new Map<string,number>()
+ const questions=new Map<string,Note[]>()
+ for(const row of path){
+  if(!row.parent||!live(row)||row.space!==n.space)continue
+  if(isAnswer(row))counts.set(row.parent,(counts.get(row.parent)??0)+1)
+  if(isTask(row)&&row.question.trim()){
+   const siblings=questions.get(row.parent)??[]
+   siblings.push(row)
+   questions.set(row.parent,siblings)
+  }
+ }
+ function followUps(parent:Note){
+  const posted=questions.get(parent.id)??[]
+  const rows=parent!==n&&parent.question.trim()?[parent,...posted]:posted
+  return rows.map(row=><FollowUp key={row.id} row={row} total={counts.get(row.id)??0} a={a}/>)
+ }
+ const syntheses=children.filter(x=>x.kind==='Synthesis')
  const inputs=(n.inputs||[]).map(id=>path.find(x=>x.id===id)).filter((x):x is Note=>!!x)
- const choices=evidenceFor(n,all)
- const canSynthesize=choices.length>=2
- const guidance=nextWork(n,all)
+ const choices=n.question?answers:evidenceFor(n,all)
  const task=isTask(n)
+ const synthesis=live(n)&&!a.signIn&&choices.length>=2?<button className="textbtn" onClick={()=>a.synthesize(n)}><GitFork size={16}/>Compare findings</button>:null
  return <div className="grid detail">
  <article className="article">
- <div className="entry-top"><Badge kind={task?effortLabel(n.effort):n.kind} size={entrySize(n,all)}/><span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span>
+ <div className="entry-top">{task&&<Badge kind={effortLabel(n.effort)}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span>
  <button className="bare share" title="Copy link" aria-label="Copy link" onClick={()=>a.share(n)}><Link2 size={20}/></button></div>
+ <div className="eyebrow entry-role">{task?'Research question':n.kind==='Synthesis'?'Synthesis':'Finding'}</div>
  <h1>{n.title}</h1>
  {task&&<RequiredBadge tools={n.requiredTools}/>}
  <ToolDisclosure tools={n.toolsUsed}/>
@@ -114,39 +152,43 @@ export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(nam
  {n.report&&<details className="full-report"><summary>Full research report <ChevronDown size={18}/></summary><p>{n.report}</p></details>}
  <Related label="Contributions used in this synthesis" rows={inputs} a={a}/>
  {!!n.sources.length&&<><h3 className="sourcetitle"><BookOpen size={19}/>Sources</h3><SourceList n={n}/></>}
- <section className="questionbox">
- {n.question&&!task&&<><span className="eyebrow">Question · {effortLabel(n.effort)} <SizeTag size={questionSize(n.effort)}/></span><h2>{n.question}</h2><RequiredBadge tools={n.requiredTools}/></>}
- {n.question?<p className="answer-count">{count(answers.length,'finding')} · {count(links.size,'distinct source link')} · Open for more findings</p>:<h2>Where should this research go next?</h2>}
- {guidance.synthesisReason&&<p className="synthesis-note">{guidance.work==='synthesis'&&<b>{guidance.synthesisPriority==='high'?'High priority for synthesis. ':guidance.synthesisPriority==='low'?'Optional comparison. ':'Suggested synthesis. '}</b>}{guidance.synthesisReason}</p>}
+ <section id="research-question" tabIndex={-1} className="questionbox">
+ {n.question&&!task&&<><span className="eyebrow">Follow-up question · {effortLabel(n.effort)}</span><h2>{n.question}</h2><RequiredBadge tools={n.requiredTools}/></>}
+ {n.question?<p className="answer-count">{answers.length?count(answers.length,'finding'):'No findings yet.'}</p>:<h2>Where should this research go next?</h2>}
  <div className="actions">
  {a.signIn?<a className="btn primary" href={a.signIn} target="_top">Sign in to contribute</a>:<>
- {n.question&&<button className="btn primary" onClick={()=>a.write(n)}>{answers.length?'Add a finding':'Help answer'}</button>}
- <button className={'btn '+(!n.question?'primary':'')} onClick={()=>a.ask(n)}>Ask a question</button>
- {canSynthesize&&<button className="textbtn" aria-label="Synthesize findings" onClick={()=>a.synthesize(n)}><GitFork size={16}/>Synthesize findings <SizeTag size={workSize(n,all,guidance.suggestedInputs??defaultSelection(n,choices))}/></button>}
+ {n.question&&<button className="btn primary" onClick={()=>a.write(n)}>{answers.length?'Answer this question':'Help answer'}</button>}
+ {!n.question&&<button className="btn primary" onClick={()=>a.ask(n)}>Add follow-up question</button>}
  </>}
  </div></section>
- {answers.length>0&&<section className="comparisons"><h3>{answers.length>1?'Compare findings':'Finding'}</h3>
- {answers.length>1&&<small>Different links may describe the same study. Check which data each finding uses.</small>}
+ {followUps(n)}
+ {answers.length>0&&<section className="comparisons"><h2>{n.question?'Findings for this question':'Related findings'}</h2>
  {answers.map(x=><article key={x.id} className="response">
- <div className="response-head"><Badge kind={x.kind} size={entrySize(x,all)}/><Byline n={x}/></div>
+ <div className="response-head"><Byline n={x}/></div>
  <ToolDisclosure tools={x.toolsUsed}/>
  {reported(x)&&<small className="reported-ai">Contributor reported · {reported(x)}</small>}
  <button onClick={()=>a.open(x)}>{x.title}</button>
- {x.body!==x.title&&<p>{x.body}</p>}
+ {x.body!==x.title&&<p>{x.body.split(/\n\n/)[0]}</p>}
  {x.limitation&&<small>{x.limitation}</small>}
- <div className="response-foot"><button className="textbtn" onClick={()=>a.open(x)}>Open {x.report?'report':'finding'} · {count(x.sources.length,'source')}</button>{!a.signIn&&<button className="textbtn" onClick={()=>a.ask(x)}>Ask a question</button>}</div>
+ <div className="response-foot"><button className="textbtn" onClick={()=>a.open(x)}>Open finding · {count(x.sources.length,'source')}</button></div>
+ {followUps(x)}
+ </article>)}
+ {n.question&&synthesis&&<div className="actions">{synthesis}</div>}
+ </section>}
+ {!!syntheses.length&&<section className="comparisons"><h2>Syntheses</h2>
+ {syntheses.map(x=><article key={x.id} className="response">
+  <button onClick={()=>a.open(x)}>{x.title}</button>
+  {followUps(x)}
  </article>)}</section>}
- <Related label="Related questions" rows={children.filter(isTask)} a={a}/>
- <Related label="Syntheses" rows={children.filter(x=>x.kind==='Synthesis')} a={a}/>
+ {n.question&&!a.signIn&&<button className="textbtn add-follow-up" onClick={()=>a.ask(n)}><Plus size={16}/>Add follow-up question</button>}
  {!a.signIn&&(n.mine||admin)&&<div className="actions manage">{n.mine&&<button className="textbtn" onClick={()=>act('withdraw')}>Withdraw my post</button>}{admin&&<button className="textbtn" onClick={()=>act('remove')}>Remove as moderator</button>}</div>}
- </>:<p>The original text is unavailable. Related contributions are preserved in the chain.</p>}
+ </>:<p>The original text is unavailable. You can still read related contributions.</p>}
  </article>
  <aside className="rail"><section className="panel chain" id="chain">
- <h3><GitFork size={21} color="var(--green)"/>Research chain</h3>
- <p>{count(path.filter(live).length,'entry')} · Select a step to read it</p>
- {live(n)&&<button className="textbtn" onClick={()=>a.graph(n)}><GitFork size={16}/>View local graph</button>}
+ <h3><GitFork size={21} color="var(--green)"/>Related research</h3>
+ {live(n)&&<button className="textbtn" onClick={()=>a.graph(n)}><GitFork size={16}/>View graph</button>}
  <ul className="tree"><Branches node={root} all={path} chosen={n} a={a} level={0}/></ul>
-
- </section><div className="arch"><a href={(practice?'#practice-vault':'/vault')+'?chain='+n.id} download className="textbtn"><Download size={17}/>Save chain for Obsidian</a></div><div className="railnote">Each link is a contribution. A long chain can still rely on a single study. Check where each result comes from.</div></aside>
+ {!n.question&&synthesis}
+ </section><div className="arch"><a href={(practice?'#practice-vault':'/vault')+'?chain='+n.id} download className="textbtn"><Download size={17}/>Export to Obsidian</a></div><div className="railnote">Several findings can rely on the same study. Check the original sources.</div></aside>
  </div>
 }

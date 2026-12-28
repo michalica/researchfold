@@ -51,7 +51,7 @@ function Inspect({state,story,close}:{state:Inspection,story:Story,close:()=>voi
     <p>{focus.work==='synthesis'?<b>{focus.synthesisPriority==='high'?'High':focus.synthesisPriority==='medium'?'Medium':'Low'} priority for synthesis. </b>:<b>{statusText[focus.work]}. </b>}{focus.synthesisReason||'More answers can still be added.'}</p>
     {!!focus.syntheses.length&&<p>{focus.uncovered.length?count(focus.uncovered.length,'answer')+' outside the published syntheses.':'All current answers are included.'}</p>}
     {focus.suggestedInputs&&<p><b>Suggested inputs</b> · {focus.suggestedInputs.map(id=>data.items.find(n=>n.id===id)?.title).join(' · ')}</p>}
-    <h3>Contributions in this chain</h3>
+    <h3>Related contributions</h3>
     <ul>{chainFor(data.items.find(n=>n.id===focus.id)!,data.items).map(n=><li key={n.id}><div>{n.title}</div><span>{n.kind}{n.inputs.length?' · '+count(n.inputs.length,'input'):''}{n.viaMcp?' · Agent via MCP':''}</span></li>)}</ul>
    </>}
    <details><summary>View JSON <ChevronDown size={16}/></summary><button className="textbtn" onClick={async()=>setCopy(await copyText(json)?'Copied':'Select the JSON to copy it')}><Copy size={16}/>{copy||'Copy JSON'}</button><pre tabIndex={0}>{json}</pre></details>

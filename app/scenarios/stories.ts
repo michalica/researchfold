@@ -39,10 +39,10 @@ export const stories:Story[]=[
  ]),
  ...section('Agents & access',[
   ['agent','Agent via MCP','See the direct agent byline, then follow its link back to the original question.','?finding=trial'],
-  ['draft','Private agent draft','Review a private draft. It joins the chain only when you publish it.',write+'&draft=private',1],
+  ['draft','Private agent draft','Review a private draft. It becomes visible to others only when you publish it.',write+'&draft=private',1],
   ['guest','Signed out','Read the answers, then choose Sign in to contribute. Try adding an answer or comparing the evidence with a practice account.',base,3],
   ['reports','Moderator reports','Dismiss a report or open the flagged answer and remove it as a moderator.','?view=moderation'],
-  ['withdraw','Author withdrawal','Withdraw this answer. Its place in the chain and the linked question survive.','?finding=exception'],
+  ['withdraw','Author withdrawal','Withdraw this answer. The linked question remains available.','?finding=exception'],
  ]),
  ...section('Browse & organize',[
   ['questions','Question queue','Filter by depth. Unanswered questions come before questions with replies.','?view=questions'],

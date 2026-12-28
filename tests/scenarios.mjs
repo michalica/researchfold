@@ -1,9 +1,13 @@
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {Detail} from '../app/notebook'
 import {strict as assert} from 'node:assert'
 import {stories,findStory} from '../app/scenarios/stories'
 import {makePractice} from '../app/scenarios/runtime'
 import {directAnswers,evidenceFor,chainFor,normalize,nextWork} from '../lib/model'
 import {makePrompt,draftFromAnswer,adaptDraft} from '../lib/research'
-import {fixture,protocol} from '../app/scenarios/fixtures'
+import {seeds} from '../lib/seeds'
+import {fixture,protocol,questionNote} from '../app/scenarios/fixtures'
 import {strFromU8,unzipSync} from 'fflate'
 import {vault} from '../lib/vault'
 import {entrySize,workSize,defaultSelection} from '../lib/workload'
@@ -77,8 +81,8 @@ const d=publish(demo,root)
 assert.equal(work().answers,4)
 assert.equal(work().suggestedInputs[0],d)
 assert.equal(work().work,'synthesis')
-assert.throws(()=>publish(demo,root,[a,'not-here']),/this chain/)
-assert.throws(()=>publish(demo,root,[a,syn1]),/this chain/)
+assert.throws(()=>publish(demo,root,[a,'not-here']),/related, published findings/)
+assert.throws(()=>publish(demo,root,[a,syn1]),/related, published findings/)
 assert.throws(()=>publish(demo,root,[a]),/2–12/)
 assert.throws(()=>publish(demo,root,[a,a]),/2–12/)
 for(const depth of ['quick','deep']){
@@ -252,4 +256,54 @@ console.log('PASS | Graph source deduplication, cross-chain links, synthesis mem
  const branches=network(rows(notebook('withdrawn')),'ms')
  assert.equal(branches.nodes.some(n=>n.id==='exception'),false)
  console.log('PASS | Root and ancestry across a synthesis, separate branches, missing parents and source exclusions.')
+}
+
+{
+ const {items}=fixture({id:'spaces'})
+ const detail=(id,all=items)=>renderToStaticMarkup(createElement(Detail,{n:all.find(n=>n.id===id),all,a:{signIn:null},admin:false}))
+ const entries=seeds.map((s,i)=>({...questionNote(s.id,s.parent,s.title,s.effort||'deep',Date.UTC(2026,11,25,9)+i),...s,effort:s.effort||'deep',alias:'Researchfold',original:true}))
+ const page=detail('two-scans',entries)
+ const text=page.replace(/<[^>]*>/g,' ')
+ for(const label of ['Finding','Follow-up question','Findings for this question','2 findings','1 finding','No findings yet','Explore','Help answer']){
+  assert.ok(text.includes(label),label)
+ }
+ const responses=page.split('<article class="response">').slice(1).map(x=>x.split('</article>')[0])
+ assert.equal(responses.length,2)
+ for(const [id,action] of [['added-group','Explore'],['scan-timing','Help answer']]){
+  const row=entries.find(n=>n.id===id)
+  const response=responses.find(html=>html.includes(row.title))
+  assert.ok(response.includes(row.question)&&response.includes('>'+action+'<'),id)
+  assert.equal(page.split('id="chain"')[0].split(row.question).length,2)
+ }
+ assert.doesNotMatch(page,/Follow-up questions/)
+ const sidebar=page.split('id="chain">')[1]
+ assert.match(sidebar,/aria-current="page"/)
+ assert.match(sidebar,/Finding · You’re here/)
+ assert.doesNotMatch(page,/class="work-size"|Optional comparison|>Analysis<|>Extends<|>Challenges</)
+ assert.match(page,/Answer this question/)
+ assert.match(page,/Compare findings/)
+ for(const id of ['two-scans','added-group','earlier-trial','scan-timing']){
+  const row=entries.find(x=>x.id===id)
+  assert.ok(sidebar.indexOf(row.question)>sidebar.indexOf(row.title))
+  assert.equal(sidebar.split(row.question).length,2)
+ }
+ const standalone=questionNote('extra','added-group','Another research question?', 'quick',Date.now())
+ const withExtra=detail('two-scans',[...entries,standalone])
+ assert.ok(withExtra.split('</article>').find(html=>html.includes(standalone.question)).includes('Reconstructing outcomes'))
+ assert.doesNotMatch(text,/\bchain\b/i)
+ for(const id of ['gap','summary']){
+  const box=detail(id).split('class="questionbox">')[1].split('</section>')[0]
+  assert.match(box,/No findings yet/)
+  assert.match(box,/Help answer/)
+  assert.doesNotMatch(box,/Add follow-up question|Compare findings/)
+  assert.doesNotMatch(detail(id),/Compare findings/)
+ }
+ const one=items.filter(n=>n.id!=='quick-two')
+ assert.match(detail('baseline',one),/class="answer-count">1 finding</)
+ assert.doesNotMatch(detail('baseline',one),/Compare findings/)
+ const two=detail('baseline')
+ assert.match(two.split('class="comparisons">')[1].split('</section>')[0],/Compare findings/)
+ assert.doesNotMatch(two.split('class="questionbox">')[1].split('</section>')[0],/Compare findings/)
+ assert.match(detail('exception').split('id="chain">')[1],/Compare findings/)
+ console.log('PASS | Synthesis requires two published direct findings even in a larger chain.')
 }

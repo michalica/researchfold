@@ -199,7 +199,7 @@ export async function update(db:D1Database,who:Identity,raw:unknown,channel:'web
    const {items}=await snapshot(db,who,{mode:"branch",id:String(id)})
    const anchor=items.find(n=>n.id===id&&n.status==='published')
    const allowed=new Set(anchor?evidenceFor(anchor,items).map(n=>n.id):[])
-   if(p.inputs.some(i=>!allowed.has(i)))throw new Problem('Use published contributions from this chain. Reload to check for withdrawals.',409)
+   if(p.inputs.some(i=>!allowed.has(i)))throw new Problem('Use related, published findings. Reload to check for withdrawals.',409)
   }else if(existing){
    if(!existing.question)throw new Problem('Ask a question about this finding first.')
    if(p.kind==='Quick answer'&&depth(existing)!=='quick')throw new Problem('This question needs a deep research answer.')

@@ -584,8 +584,6 @@ dialog.review{width:608px}
 }
 /* Work estimates and optional AI settings */
 .work-size{display:inline-grid;place-items:center;vertical-align:middle;flex:none;color:var(--deep);background:var(--mint);border-radius:5px;height:22px;min-width:22px;padding-inline:5px;font:700 .77rem/1 DM,sans-serif;letter-spacing:.015em}
-.badge .work-size,.eyebrow .work-size{margin-left:3px;color:inherit;background:color-mix(in srgb,currentColor 8%,transparent);height:19px;min-width:19px;font-size:.73rem}
-.depth .work-size{color:inherit;background:color-mix(in srgb,currentColor 9%,transparent)}
 .work-advice{display:flex;align-items:flex-start;gap:8px;font-size:.9rem;line-height:1.55;color:var(--sub);margin-top:14px}
 .work-advice b{color:var(--ink)}
 .work-advice .work-size{margin-top:1px}
@@ -623,7 +621,6 @@ dialog.review{width:608px}
 .size-guide th:first-child{width:44%;padding-left:0}
 .size-guide thead th{padding-block:8px;color:var(--muted);font-size:.85rem;font-weight:600}
 .size-guide th div{display:flex;align-items:flex-start;gap:12px}
-.size-guide th .work-size{min-width:28px;height:24px}
 .size-guide tbody th{font-weight:500}
 .size-guide td{width:28%;color:var(--sub)}
 .size-guide td span{display:block;color:var(--ink);font-weight:600}
@@ -644,7 +641,6 @@ dialog.review{width:608px}
  .size-guide th,.size-guide td{padding:11px 3px}
  .size-guide th:first-child{width:40%}
  .size-guide th div{gap:5px;flex-direction:column}
- .size-guide th .work-size{min-width:23px;height:20px}
  .work-advice{font-size:.85rem;line-height:1.45}
  .work-advice .work-size{margin-top:0}
  .depth button{font-size:.81rem;padding:6px 3px}
@@ -655,8 +651,6 @@ dialog.review{width:608px}
 .relation-list div{display:flex;gap:12px;align-items:baseline;margin:8px 0;line-height:1.5}
 .relation-list dt{font-weight:600;min-width:94px}
 .relation-list dd{margin:0;color:var(--sub)}
-.article .questionbox .synthesis-note,.contribute .synthesis-note{color:var(--sub);font-size:.92rem;line-height:1.5;margin:9px 0 0}
-.synthesis-note b{color:var(--deep)}
 
 /* Keep the longer wordmark clear of navigation and account controls. */
 .header .brand,footer .brand{letter-spacing:-.055em;gap:5px}
@@ -796,3 +790,28 @@ dialog.review{width:608px}
 .tool-note{padding:14px 16px;margin-block:12px;background:var(--faint);border-radius:12px}
 .tool-note p{font-size:.92rem;margin:5px 0}
 .tool-note a,.tool-guide a{display:inline}
+
+/* Findings, questions and the next steps they lead to. */
+.article .entry-role{margin-top:24px}
+.article .entry-role+h1{margin-top:7px}
+.article .comparisons h2{font-size:1.32rem;letter-spacing:-.03em}
+.article .questionbox{margin-top:26px;scroll-margin-top:95px}
+.tree ul:not(.flat){margin-left:7px;padding-left:6px}
+.treeitem.tree-question b{color:var(--green)}
+.treeitem.tree-question span span{font-size:.9rem;color:var(--sub)}
+.article .questionbox .actions{margin-top:14px}
+.article .comparisons .response{padding:18px 0}
+.article .comparisons .response>button{text-align:left}
+.chain .tree{margin-top:14px}
+.chain h3+.textbtn{margin-top:12px}
+.treeitem.selected b{color:var(--green)}
+.follow-up{display:flex;align-items:center;justify-content:space-between;gap:18px;background:var(--faint);border-left:3px solid #93ccbc;border-radius:0 10px 10px 0;padding:16px;margin-top:16px}
+.follow-up .eyebrow{margin-bottom:5px}
+.follow-title{font-weight:600;line-height:1.45;text-align:left;color:var(--ink)}
+.follow-title:hover{text-decoration:underline;text-underline-offset:3px}
+.follow-meta{font-size:.9rem;margin-top:6px;color:var(--sub)}
+.follow-up .btn{flex:none}
+.add-follow-up{margin-top:24px}
+@media(max-width:560px){
+ .follow-up{align-items:flex-start;flex-direction:column;gap:12px}
+}

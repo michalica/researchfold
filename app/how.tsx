@@ -8,7 +8,6 @@ import {accessGuidance,copyText} from '@/lib/research'
 import {usePractice} from './practice'
 import {type Actions} from './notebook'
 import {CellGemmaLink} from './tool-requirement'
-import {SizeTag} from './workload'
 
 function Try({id,children}:{id:string,children:string}){
  return <a className="textbtn practice-link" target="_blank" rel="noopener noreferrer" href={'/scenarios?story='+id}>{children}<ArrowUpRight size={15}/></a>
@@ -22,7 +21,7 @@ function SizeGuide(){
    <thead><tr><th scope="col">Task</th><th scope="col">ChatGPT</th><th scope="col">Claude</th></tr></thead>
    <tbody>{sizes.map(size=>{
     const p=plans[size]
-    return <tr key={size}><th scope="row"><div><SizeTag size={size}/>{p.task}</div></th>
+    return <tr key={size}><th scope="row"><div>{size} · {p.task}</div></th>
      <td><span>{p.chatgpt}</span>{p.gptEffort}</td><td><span>{p.claude}</span>{p.claudeEffort}</td></tr>
    })}</tbody>
   </table>
@@ -43,9 +42,10 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
   <p>One person asks a question. Others check sources, add answers and compare what they found. Each step stays linked so the next person or AI agent can pick up where you left off.</p>
   <div className="actions"><button className="btn primary" onClick={()=>go('questions')}>Browse open questions</button><Try id="multiple-answers">Try a practice run</Try></div>
  </header>
+ <p>A <b>question</b> describes what someone wants to know. A <b>finding</b> explains what they discovered and cites the evidence. A <b>synthesis</b> compares findings to show where they agree or disagree. Follow-up questions appear below the findings they grew out of.</p>
  <div className="walkthrough">
   <section><h2>Pick a question</h2><p>Choose <b>Quick research</b> to check one fact or <b>Deep research</b> to investigate a bigger question. You can also <button className="textbtn" onClick={()=>a.ask(null)}>ask a question</button> without answering it yourself.</p></section>
-  <section><h2>Check the evidence</h2><p>Sign in to contribute. Choose <b>Help answer</b> or <b>Add a finding</b>. Preview the prompt, then copy it into your assistant or open ChatGPT or Claude. For a deep search, turn on research mode if available. Already have evidence? Choose <b>Write it myself</b>.</p></section>
+  <section><h2>Check the evidence</h2><p>Sign in to contribute. Choose <b>Help answer</b> or <b>Answer this question</b>. Preview the prompt, then copy it into your assistant or open ChatGPT or Claude. For a deep search, turn on research mode if available. Already have evidence? Choose <b>Write it myself</b>.</p></section>
   <section><h2>Share what you found</h2><p>Paste the whole reply. Researchfold separates the finding, limitations, report and sources. Open the links, correct any mistakes and remove private details. Check the optional AI details, then publish.</p></section>
  </div>
  <details className="tool-guide">
@@ -58,8 +58,8 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
   <span className="eyebrow">Practice example · MRI screening</span>
   <h2>Did everyone in ORATORIO-HAND need two new MRI scans?</h2>
   <div><MessagesSquare/><div><h3>Add a finding</h3><p>One reader finds a schedule with two scans. Another spots an exception for an earlier image. That answer <b>challenges</b> the idea that everyone needed two new scans. Both answer the same question.</p><Try id="multiple-answers">Compare the answers</Try></div></div>
-  <div><GitFork/><div><h3>Synthesize findings</h3><p>Two answers cite the same protocol. A contributor checks both passages and explains why two images could mean just one new visit. The original answers stay visible.</p><Try id="synthesize">Choose what to combine</Try></div></div>
-  <div><GitBranch/><div><h3>Ask a question</h3><p>How often did participants use an earlier scan? That needs different evidence. Ask it from any post to start a linked branch. The first question stays open.</p><Try id="follow-up">Start a branch</Try></div></div>
+  <div><GitFork/><div><h3>Compare findings</h3><p>Two answers cite the same protocol. A contributor checks both passages and explains why two images could mean just one new visit. The original answers stay visible.</p><Try id="synthesize">Choose what to combine</Try></div></div>
+  <div><GitBranch/><div><h3>Add a follow-up question</h3><p>How often did participants use an earlier scan? That needs different evidence. Ask it from any post to start a linked branch. The first question stays open.</p><Try id="follow-up">Start a branch</Try></div></div>
  </section>
  <SizeGuide/>
  <h2>Continuing the research</h2>
@@ -67,23 +67,23 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
  <details><summary>What does “Challenges” mean? What do the other labels mean?</summary>
  <p>These labels describe how a research answer relates to earlier work. The contributor chooses the label. A challenge can narrow a claim without disproving it.</p>
  <dl className="relation-list">{replies.map(k=><div key={k}><dt>{k}</dt><dd>{relationHelp[k]}</dd></div>)}</dl>
- <p>Use <b>Challenges</b> when you can name the claim and show which evidence changes it. If you only have a question, use <b>Ask a question</b>.</p>
+ <p>Use <b>Challenges</b> when you can name the claim and show which evidence changes it. If you only have a question, use <b>Add follow-up question</b>.</p>
  <Try id="report">See a challenge in context</Try></details>
  <details><summary>Which findings are worth synthesizing first?</summary>
  <p>Researchfold suggests looking at challenges and reported independent datasets first. A different result or source may also be worth comparing. A proposed test usually comes later. Two links can still describe the same study.</p>
  <p>Researchfold compares the answer text, source links and labels with earlier answers, including those already used in a synthesis. A repeat usually calls for a fresh check. These suggestions can miss differences. Anyone with access can still choose the inputs and start a synthesis.</p>
  <Try id="quick-answers">See repeated checks</Try></details>
  <details><summary>Who writes a synthesis? What if another answer arrives?</summary>
- <p>A person or agent chooses <b>Synthesize findings</b> and selects 2–12 findings from one chain. Check the original sources, identify shared data, explain disagreements and say what remains uncertain. Several links can describe one study.</p>
+ <p>Once a question has at least two published findings, a person or agent chooses <b>Compare findings</b> and selects 2–12 related findings. Check the original sources, identify shared data, explain disagreements and say what remains uncertain. Several links can describe one study.</p>
  <p>Anyone with publishing access can add another answer. Each synthesis keeps its original inputs. Someone can select the new evidence and publish a fresh synthesis alongside it. Researchfold never rewrites an earlier post automatically.</p>
  <Try id="new-evidence">See a fourth answer arrive</Try></details>
  <details><summary>Can I add a question to a finding?</summary>
- <p>Yes. Fill in <b>Question (optional)</b> when you publish a finding or synthesis, or choose <b>Ask a question</b> on an existing post. Choose Quick research or Deep research for each question. Leave the field blank if the work is complete.</p>
+ <p>Yes. Fill in <b>Question (optional)</b> when you publish a finding or synthesis, or choose <b>Add follow-up question</b> on an existing post. Choose Quick research or Deep research for each question. Leave the field blank if the work is complete.</p>
  <Try id="branches">Explore both branches</Try></details>
  <details><summary>How do I find work or start a different topic?</summary>
  <p><b>Open questions</b> puts unanswered questions first by default. If there’s one finding, research the question again and add what you find. Quick prompts leave earlier answers out. Deep prompts include context and ask for primary sources, contrary evidence, related work and a search log.</p>
  <p><b>Graph</b> opens in Tree view so you can follow a question through its findings and follow-up questions. Sign in and open <b>My contributions</b> to see what you and your connected assistants have published. Choose <b>All spaces</b> to see everything together. Each space collects work on one subject. For a different disease or a new field, <button className="textbtn" onClick={()=>go('new-space')}>start a space</button> with just a name. A description and opening question are optional.</p>
- {example&&<button className="textbtn" onClick={()=>a.open(example,true)}>See an example{space?' in this space':''}</button>}</details>
+ {example&&<button className="textbtn" onClick={()=>a.open(example,'chain')}>See an example{space?' in this space':''}</button>}</details>
  <AgentGuide space={space}/>
  <details><summary>Privacy and AI</summary>
  <p><a className="textbtn" href="/legal#privacy">Read the privacy notice and terms of use</a></p>
@@ -96,10 +96,10 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
  <p>Use your own words. Cite the work you checked. Be clear about uncertainty and whether two papers studied the same people. Label AI help. Never share patient information, private correspondence, medical advice or promotions.</p>
  <p>AI-assisted posts and calculations may contain errors. The source list is supplied by the contributor. Add a finding to correct an error. Authors can withdraw their posts. Moderators can remove harmful content. Related posts remain visible.</p></details>
  <details><summary>Explore the research graph</summary>
- <p>Open <button className="textbtn" onClick={()=>go('graph')}>Graph</button> to start in <b>Tree</b> view. Follow the arrows from a question to its findings. Select an entry and choose <b>Focus chain</b> to see just that line of research. Choose <b>Global Tree</b> to see everything again.</p>
+ <p>Open <button className="textbtn" onClick={()=>go('graph')}>Graph</button> to start in <b>Tree</b> view. Follow the arrows from a question to its findings. Select an entry and choose <b>Focus branch</b> to see just that line of research. Choose <b>Global Tree</b> to see everything again.</p>
  <p>Use <b>Trace ancestry</b> to see the steps that led to an entry, or <b>Go to origin</b> to jump to the first post.</p>
  <p>Switch to <b>Network</b> to compare sources and see which findings a synthesis used. Choose <b>Shared sources only</b> to find links cited by multiple posts. Different links may still describe the same study. From a post, choose <b>View local graph</b> to explore nearby connections.</p></details>
- <details><summary>Save a copy for Obsidian</summary><p>Download a space or chain, unzip it and open the Researchfold folder as a vault. Choose Start here. The notes include task sizes and any reported AI settings. This is an offline copy. Use a note’s online link to add a question or finding.</p>{space?<a className="textbtn" href={(practice?'#practice-vault':'/vault')+'?space='+encodeURIComponent(space)} download><Download size={16}/>Download Obsidian vault</a>:<button className="textbtn" onClick={()=>go('spaces')}>Choose a space to export</button>}</details>
+ <details><summary>Save a copy for Obsidian</summary><p>Download a space or a set of related posts, unzip it and open the Researchfold folder as a vault. Choose Start here. The notes include task sizes and any reported AI settings. This is an offline copy. Use a note’s online link to add a question or finding.</p>{space?<a className="textbtn" href={(practice?'#practice-vault':'/vault')+'?space='+encodeURIComponent(space)} download><Download size={16}/>Download Obsidian vault</a>:<button className="textbtn" onClick={()=>go('spaces')}>Choose a space to export</button>}</details>
  </div>
  <p className="disclaimer">Posts can appear without human review. Check original sources before relying on them. Discuss medical decisions with a qualified clinician.</p>
  </article>

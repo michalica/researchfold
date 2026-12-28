@@ -195,10 +195,10 @@ export function ResearchMap({items,space,subject,focus,open,scope,tree,layout}:P
  }
  const row=(n:Point,label:string)=><button key={label+n.id} className="map-row" onClick={()=>pick(n.id)}><Key kind={n.kind}/><span><small>{label}</small>{n.title}</span><ChevronRight size={16}/></button>
  return <section className="research-map">
- <div className="map-heading"><div><h1>Research graph</h1><p>{graph.nodes.length-sources.length} {graph.nodes.length-sources.length===1?'entry':'entries'} {!tree&&<>· {sources.length} {sources.length===1?'source':'sources'} </>}· {globalTree?roots.length+' '+(roots.length===1?'chain':'chains'):graph.links.length+' '+(graph.links.length===1?'connection':'connections')}</p></div>
+ <div className="map-heading"><div><h1>Research graph</h1><p>{graph.nodes.length-sources.length} {graph.nodes.length-sources.length===1?'entry':'entries'} {!tree&&<>· {sources.length} {sources.length===1?'source':'sources'} </>}· {globalTree?roots.length+' '+(roots.length===1?'starting point':'starting points'):graph.links.length+' '+(graph.links.length===1?'connection':'connections')}</p></div>
  <div className="map-tools">
- <div className="map-switch" aria-label="Layout"><button aria-pressed={tree} title="View all research chains" onClick={()=>!tree&&layout(true,'')}>Tree</button><button aria-pressed={!tree} onClick={()=>tree&&layout(false,globalTree?'':chosen.id)}>Network</button></div>
- {tree?<select className="root-select" value={globalTree?'':first?.id} aria-label="Research chain" onChange={e=>layout(true,e.target.value)}><option value="">Global Tree · All chains</option>{roots.map(n=><option key={n.id} value={n.id}>{n.note?.parent?'Partial chain · ':''}{n.title}</option>)}</select>:<>
+ <div className="map-switch" aria-label="Layout"><button aria-pressed={tree} title="View the full tree" onClick={()=>!tree&&layout(true,'')}>Tree</button><button aria-pressed={!tree} onClick={()=>tree&&layout(false,globalTree?'':chosen.id)}>Network</button></div>
+ {tree?<select className="root-select" value={globalTree?'':first?.id} aria-label="Starting point" onChange={e=>layout(true,e.target.value)}><option value="">Global Tree · All research</option>{roots.map(n=><option key={n.id} value={n.id}>{n.note?.parent?'Partial tree · ':''}{n.title}</option>)}</select>:<>
  <div className="map-switch"><button aria-pressed={!anchor} onClick={()=>scope('')}>Global</button><button aria-pressed={!!anchor} disabled={!anchor&&!chosen.note} onClick={()=>scope(anchor?.id||chosen.id)}>Local</button></div>
  {anchor&&<select aria-label="Connection depth" value={depth} onChange={e=>setDepth(+e.target.value)}>{[1,2,3,4].map(d=><option key={d} value={d}>{d} step{d>1?'s':''}</option>)}</select>}
  <select aria-label="Source visibility" value={mode} onChange={e=>setMode(e.target.value as SourceMode)}><option value="all">All sources</option><option value="shared">Shared sources only</option><option value="none">Hide sources</option></select></>}
@@ -206,8 +206,8 @@ export function ResearchMap({items,space,subject,focus,open,scope,tree,layout}:P
  {!tree&&anchor&&<button className="textbtn map-center" onClick={()=>pick(anchor.id)}>Connections around · {anchor.title}</button>}
  {focus&&!anchor&&<p>This entry is unavailable. Showing the full space.</p>}
  {chosen.note&&<div className="origin-bar">
- <div><small>{origin?(origin===chosen?'Chain origin · Selected':'Chain origin'):'Origin unavailable · Earliest visible entry'}</small><strong>{first?.title}</strong></div>
- {globalTree&&first&&<button className="btn small" onClick={()=>layout(true,first.id)}>Focus chain</button>}
+ <div><small>{origin?(origin===chosen?'Starting point · Selected':'Starting point'):'Origin unavailable · Earliest visible entry'}</small><strong>{first?.title}</strong></div>
+ {globalTree&&first&&<button className="btn small" onClick={()=>layout(true,first.id)}>Focus branch</button>}
  {origin&&<button className="btn small" onClick={goHome}>Go to origin</button>}
  {path.length>1&&<button className="textbtn" aria-expanded={tracing} onClick={()=>trace(!tracing)}>{tracing?'Hide ancestry':'Trace ancestry'}</button>}</div>}
  {tracing&&path.length>1&&<ol className="lineage">{path.map((n,i)=><li key={n.id}><button aria-current={n===chosen?'step':undefined} onClick={()=>pick(n.id)}>{i+1}. {n.title}</button></li>)}</ol>}
@@ -233,6 +233,6 @@ export function ResearchMap({items,space,subject,focus,open,scope,tree,layout}:P
  {!edges.length&&<p>No connections in this view. Try all sources or the global graph.</p>}
  </>}
  </section></div>
- <p className="map-caption"> {globalTree&&'Dashed lines group the chains in this space. '}{tree?'Arrows follow the parent of each entry. The highlighted path leads back to the earliest visible entry. Select a synthesis to see its inputs in the details panel.':'Rings mark origins. Arrows lead from earlier contributions to related questions, findings and syntheses. Dashed lines show citations. Shared sources may describe the same study.'}</p>
+ <p className="map-caption"> {globalTree&&'Dashed lines connect the starting points in this space. '}{tree?'Arrows follow the parent of each entry. The highlighted path leads back to the earliest visible entry. Select a synthesis to see its inputs in the details panel.':'Rings mark origins. Arrows lead from earlier contributions to related questions, findings and syntheses. Dashed lines show citations. Shared sources may describe the same study.'}</p>
  </section>
 }

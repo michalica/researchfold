@@ -4,8 +4,6 @@ import {toolList,type ResearchTool} from '@/lib/research-tools'
 import {PolicyLinks} from './policy-links'
 import {useDraftStore,usePractice} from './practice'
 import {useEffect,useState} from 'react'
-import {SizeTag} from './workload'
-import {questionSize} from '@/lib/workload'
 import {Check,Plus,Trash2} from 'lucide-react'
 import {type Note,type Effort,effortLabel} from '@/lib/model'
 import {Modal} from './modal'
@@ -13,7 +11,7 @@ import {Modal} from './modal'
 export function Depth({value,onChange}:{value:Effort,onChange:(e:Effort)=>void}){
  return <div className="depth" role="group" aria-label="Research depth">
  {(['quick','deep'] as const).map(type=><button type="button" key={type} onClick={()=>onChange(type)} aria-pressed={type===value}>
- <SizeTag size={questionSize(type)}/>{effortLabel(type)}{value===type&&<Check size={16}/>}</button>)}
+ {effortLabel(type)}{value===type&&<Check size={16}/>}</button>)}
  </div>
 }
 type Props={parent:Note|null,member:boolean,space:string,subject:string,signIn:string,close:()=>void,submit:(p:unknown)=>Promise<unknown>}
@@ -47,9 +45,11 @@ export function QuestionForm({parent,member,space,subject,signIn,close,submit}:P
    try{store.removeItem(key)}catch{}
   }catch(e){setError((e as Error).message);setBusy(false)}
  }
- return <Modal onClose={()=>{if(!busy)close()}} label="Ask a question" variant="contribute">
+ const heading=parent?'Add follow-up question':'Post a research question'
+ return <Modal onClose={()=>{if(!busy)close()}} label={heading} variant="contribute">
  <div className="eyebrow">{subject}</div>
- <h2>Ask a question</h2>
+ <h2>{heading}</h2>
+ <p>Post a question for people or their AI assistants to research. Answers appear here when someone publishes a finding.</p>
  {parent&&<p className="quiet linked-to">Linked to <b>{parent.title}</b></p>}
  <div className="field"><label htmlFor="ask-text">What should someone check?</label>
  <textarea id="ask-text" rows={3} value={question} maxLength={340} onChange={e=>{setQuestion(e.target.value)}} placeholder="Ask one specific question…"/></div>

@@ -43,7 +43,12 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  const [postBusy,setPostBusy]=useState(false)
  const [shared,setShared]=useState('')
  const search=useRef<HTMLInputElement>(null)
- const scrollToChain=useRef('')
+ const scrollTarget=useRef<{id:string,section:string}|null>(null)
+ function revealSection(section:string){
+  const element=document.getElementById(section)
+  element?.focus({preventScroll:true})
+  element?.scrollIntoView({block:'start'})
+ }
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null)
  const params=new URL(url,'https://relay.local').searchParams
  const requestedView=pageView(params)
@@ -143,9 +148,9 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
   return ()=>{invalidate.current++}
  },[incomplete,key])
  useEffect(()=>{
-  if(!incomplete&&fid&&scrollToChain.current===fid){
-   scrollToChain.current=''
-   document.getElementById('chain')?.scrollIntoView()
+  if(!incomplete&&fid&&scrollTarget.current?.id===fid){
+   revealSection(scrollTarget.current.section)
+   scrollTarget.current=null
   }
  },[incomplete,fid])
  function resumeConnection(path:string){
@@ -226,8 +231,10 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
   write:(n,manual=false)=>compose(n,'answer',manual),
   ask:n=>compose(n,'ask'),
   synthesize:n=>compose(n,'synthesis'),
-  open:(n,chain=false)=>{
-   scrollToChain.current=chain&&window.innerWidth<900?n.id:''
+  open:(n,target)=>{
+   const section=target==='question'?'research-question':target==='chain'&&window.innerWidth<900?'chain':''
+   if(section&&fid===n.id&&!incomplete)return revealSection(section)
+   scrollTarget.current=section?{id:n.id,section}:null
    nav('/?finding='+n.id)
   },
   share:async n=>{if(practice&&n.id.startsWith('practice-')){flash('This post is only available in your practice session.');return}const link=location.origin+(practice?.link('/?finding='+n.id)??'/?finding='+n.id);if(await copyText(link))flash('Link copied');else setShared(link)}
@@ -294,7 +301,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  return <div style={{display:'contents'}} onClick={authLink}>
  <header><div className="wrap header">{brand}<SpacePicker spaces={Array.from(rooms.values())} value={space} change={switchSpace}/><nav>{links}</nav>
  <div className="right">{auth}
- {!incomplete&&data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Add a finding':'Help answer'):'Ask a question'}</button>}
+ {!incomplete&&data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Answer this question':'Help answer'):'Add follow-up question'}</button>}
  <button className="bare mobmenu" aria-label="Menu" aria-expanded={menu} onClick={()=>{setMenu(!menu);setProfile(false)}}>{menu?<X/>:<Menu/>}</button></div>
  </div>{menu&&<div className="mobilelinks">{links}{data.member?<>{data.admin&&<button onClick={()=>go('moderation')}>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a href={signOut} target="_top">Sign out</a></>:<a href={logIn} target="_top">Sign in</a>}</div>}</header>
  {front&&<section className={'hero'+(!space?' global-hero':' generic')}><div className="wrap">
@@ -316,7 +323,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
     e.preventDefault()
     nav('/?finding='+r.id)
    }}>
-    <span><b className={r.action}>{{research:'Research',verify:'Add a finding',synthesize:'Synthesize'}[r.action]}</b>
+    <span><b className={r.action}>{{research:'Research',verify:'Answer this question',synthesize:'Compare findings'}[r.action]}</b>
      {!space&&<small>{rooms.get(r.space)?.title}</small>}</span>
     <RequiredBadge tools={r.requiredTools}/>
     <strong>{r.question}</strong>
@@ -340,7 +347,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  {view==='questions'&&<>
  <div className="question-actions"><div className="task-filters" role="group" aria-label="Research depth">
  {([['all','All'],['quick','Quick research'],['deep','Deep research']] as const).map(([v,label])=><button key={v} aria-pressed={effort===v} onClick={()=>set('effort',v==='all'?'':v)}>{label}</button>)}
- </div>{!archived&&<button className="textbtn" onClick={()=>a.ask(null)}><Plus size={16}/>Ask a question</button>}</div>
+ </div>{!archived&&<button className="textbtn" onClick={()=>a.ask(null)}><Plus size={16}/>Post a research question</button>}</div>
  <p className="questions-intro">You can add a finding even if someone has already answered the question.</p></>}
  {view==='moderation'&&error&&<div className="error">{error}</div>}
  {rows.slice(0,limit).map(n=><div key={n.id}>{view==='moderation'&&data.admin&&<div className="notice">{data.flags.filter(f=>f.entry===n.id).map(f=>f.reason).join(' · ')} <button className="textbtn" disabled={postBusy} onClick={()=>moderate('dismiss',n.id)}>Dismiss reports</button></div>}<Entry n={n} all={data.items} a={a} mode={view} spaceLink={!space&&rooms.has(n.space)&&<button className="entry-space" onClick={()=>nav(linkFor(n.space))}><FlaskConical size={14}/>{rooms.get(n.space)?.title}</button>}/></div>)}
@@ -372,7 +379,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
    {Array.from(rooms.values()).map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
   </select>
   <div className="actions">
-   <button className="btn primary" disabled={!rooms.has(destination)} onClick={()=>nav(linkFor(destination)+'&write=new&mode=ask')}>Ask a question</button>
+   <button className="btn primary" disabled={!rooms.has(destination)} onClick={()=>nav(linkFor(destination)+'&write=new&mode=ask')}>Post a research question</button>
    <button className="btn" disabled={!rooms.has(destination)} onClick={()=>nav(linkFor(destination)+'&write=m-new')}>Share a finding</button>
   </div>
   <button className="textbtn" onClick={()=>go('new-space')}><Plus size={16}/>Create a new space</button>

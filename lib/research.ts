@@ -66,7 +66,7 @@ export function makePrompt(parent:Note|null,notes:Note[],question:string,space='
   for(const n of related.slice(0,12)){
    context.push('Related '+JSON.stringify({title:n.title,kind:n.kind,observation:excerpt(n.body,900),uncertainty:excerpt(n.limitation,400),sources:links(n).slice(0,5)}))
   }
-  if(related.length>12)context.push('This is a selection of the chain. Other contributions exist.')
+  if(related.length>12)context.push('Only some related contributions are shown.')
  }
  const aim=synthesis
   ?'Synthesize the selected contributions. Independently check the original evidence before drawing a conclusion.'

@@ -68,7 +68,7 @@ export function makePractice(story:Story):Practice{
    checkToolUse(parent?.requiredTools,fields.toolsUsed)
    if(parent&&fields.kind==='Synthesis'){
      const allowed=new Set(evidenceFor(parent,state.items).map(n=>n.id))
-     if(fields.inputs.some(i=>!allowed.has(i)))throw Error('Use published contributions from this chain.')
+     if(fields.inputs.some(i=>!allowed.has(i)))throw Error('Use related, published findings.')
    }else if(parent){
      if(!parent.question)throw Error('Ask a question about this finding first.')
      if(parent.effort!=='quick'&&fields.kind==='Quick answer')throw Error('This question needs a deep research answer.')
