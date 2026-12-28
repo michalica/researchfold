@@ -5,12 +5,11 @@ import {setTimeout as wait} from 'node:timers/promises'
 const zone='researchfold.com',site='https://'+zone
 const targets=[['mcp.'+zone,'researchfold-mcp-production'],[zone,'researchfold-production']]
 const token=process.env.CLOUDFLARE_API_TOKEN
-const apply=process.argv[2]==='attach'
 assert(token)
-async function api(path,body){
+async function api(path){
  const res=await fetch('https://api.cloudflare.com/client/v4/'+path,{
   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-  redirect:'error',signal:AbortSignal.timeout(25000),...(body?{method:'PUT',body:JSON.stringify(body)}:{})
+  redirect:'error',signal:AbortSignal.timeout(25000)
  })
  const data=await res.json()
  assert(res.ok&&data.success,'Cloudflare '+res.status+' code '+data.errors?.[0]?.code)
@@ -19,7 +18,7 @@ async function api(path,body){
 const accounts=await api('accounts?per_page=2')
 assert.equal(accounts.length,1)
 const base='accounts/'+accounts[0].id+'/'
-const workers=(path,body)=>api(base+'workers/'+path,body)
+const workers=path=>api(base+'workers/'+path)
 const lookup=async host=>(await workers('domains?hostname='+host)).find(d=>d.hostname===host)
 assert.equal((await lookup('staging.'+zone))?.service,'researchfold-staging')
 const db=(await api(base+'d1/database?name=researchfold-production')).filter(d=>d.name==='researchfold-production')
@@ -38,24 +37,11 @@ for(const [hostname,service] of targets){
  }
  for(const [type,resolve] of [['A',resolve4],['AAAA',resolve6]]){
   const values=await resolve(hostname).catch(e=>{if(['ENODATA','ENOTFOUND'].includes(e.code))return [];throw e})
-  console.log('Before',hostname,type,values.join(','))
+  console.log('DNS',hostname,type,values.join(','))
  }
  console.log('Preflight passed',service)
 }
 for(const [hostname,service] of targets){
- if(apply&&!await lookup(hostname)){
-  const origin={hostname,zone_name:zone,enabled:true,previews_enabled:false}
-  for(let attempt=0;;attempt++){
-   try{
-    await workers('domains',{...origin,service})
-    break
-   }catch(e){
-    if(hostname!==zone||!e.message.includes('code 100117')||attempt>=24)throw e
-    if(!attempt)console.log('Waiting for removal of existing apex records')
-    await wait(10000)
-   }
-  }
- }
  const d=await lookup(hostname)
  assert(d?.service===service&&d.enabled!==false&&!d.previews_enabled,'Check attachment '+hostname)
  console.log('Attached',hostname,service)
@@ -74,3 +60,10 @@ for(let i=0;;i++){
   await wait(5000)
  }
 }
+
+const response=await fetch(site+'/api/relay?feed=1',{redirect:'error',signal:AbortSignal.timeout(15000)})
+assert.equal(response.status,200)
+const feed=await response.json()
+assert(feed.member===false&&feed.admin===false&&feed.flags.length===0)
+assert(feed.spaces.length&&Array.isArray(feed.items))
+console.log('Anonymous feed verified, active spaces:',feed.spaces.length,'feed items:',feed.items.length)
