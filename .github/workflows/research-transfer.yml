@@ -1,0 +1,25 @@
+name: Research transfer
+on:
+  push:
+    branches: [staging]
+    paths: ['.github/workflows/research-transfer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: researchfold-production
+jobs:
+  check:
+    if: github.ref == 'refs/heads/staging'
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tests/promote.mjs
+      - run: node infra/production/live-research.mjs inspect
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

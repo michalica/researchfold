@@ -28,7 +28,7 @@ jobs:
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true' && !inputs.promote_web && github.event.before != 'c8f6c65bfac19090cf76bf3d1e891cf24e4fbd50'
+    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true' && !inputs.promote_web
     environment: staging
     runs-on: ubuntu-latest
     steps:
@@ -56,7 +56,7 @@ jobs:
 
   release_staging:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.promote_web) || (github.event_name == 'push' && github.event.before == 'c8f6c65bfac19090cf76bf3d1e891cf24e4fbd50' && github.run_attempt == 1))
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.promote_web
     environment: staging
     runs-on: ubuntu-latest
     env:

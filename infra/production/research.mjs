@@ -48,3 +48,60 @@ export async function promote(source,target){
  return {spaces:spaces.size,records:parents.size,published:published.length,questions:published.filter(f=>f.kind==='Open question'||f.kind==='Question').length,
   emailIdentities:[...users].filter(id=>id.startsWith('email:')).length,otherIdentities:[...users].filter(id=>!id.startsWith('email:')&&!id.startsWith('google:')&&id!=='relay:original').length}
 }
+
+// For live environments only copy missing published agent work and its ancestry.
+// Never replace existing rows or propagate deletions from either environment.
+export async function syncMcp(source,target,apply=false){
+ const from=await read(source),to=await read(target)
+ const byId=rows=>new Map(rows.map(r=>[r.id,r]))
+ const existing=byId(to.findings),available=byId(from.findings)
+ const spaces=byId(from.spaces),liveSpaces=byId(to.spaces)
+ const missing=from.findings.filter(r=>!existing.has(r.id))
+ const agents=missing.filter(r=>r.via_mcp===1&&r.status==='published'&&spaces.get(r.space)?.archived===0)
+ const rows=new Map(),dependencies=new Map(),needed=new Map()
+ function include(id,space){
+  const row=available.get(id)
+  assert(row&&row.space===space&&row.status==='published','Missing or withdrawn dependency')
+  if(existing.has(id)){
+   assert(same(existing.get(id),row),'Dependency differs in production')
+   dependencies.set(id,row)
+   return
+  }
+  if(rows.has(id))return
+  const room=spaces.get(space)
+  assert(room&&!room.archived)
+  if(liveSpaces.has(space))assert(same(room,liveSpaces.get(space)),'Space differs in production')
+  else needed.set(space,room)
+  rows.set(id,row)
+  if(row.parent)include(row.parent,space)
+  let inputs
+  try{inputs=JSON.parse(row.inputs)}catch{throw Error('Invalid inputs')}
+  assert(Array.isArray(inputs))
+  for(const input of inputs)include(input,space)
+ }
+ for(const entry of agents)include(entry.id,entry.space)
+ const selected=[...rows.values()]
+ const reports=async()=> (await source('SELECT DISTINCT entry FROM reports')).filter(r=>rows.has(r.entry)).length
+ const stats={staging:from.findings.length,production:to.findings.length,missing:missing.length,agent:agents.length,
+  dependencies:rows.size-agents.length,newSpaces:needed.size,reports:await reports(),
+  questions:selected.filter(r=>['Question','Open question'].includes(r.kind)).length,
+  syntheses:selected.filter(r=>r.kind==='Synthesis').length,
+  emailOwned:selected.filter(r=>r.author_id.startsWith('email:')).length}
+ if(!apply||!rows.size)return stats
+ assert(!stats.reports,'Pending moderation')
+ assert(same(from,await read(source))&&same(to,await read(target)),'Data changed during preflight')
+ for(const [table,list] of [['spaces',[...needed.values()]],['findings',selected]]){
+  if(!list.length)continue
+  const cols=fields[table],values=cols.split(',').map(col=>"json_extract(value,'$."+col+"')")
+  const payload=JSON.stringify(list)
+  assert(Buffer.byteLength(payload)<950000,'Batch too large')
+  await target('INSERT INTO '+table+' ('+cols+') SELECT '+values.join(',')+' FROM json_each(?)',[payload])
+ }
+ const after=await read(target)
+ for(const [table,added] of [['spaces',needed],['findings',rows]]){
+  const records=byId(after[table])
+  for(const row of [...to[table],...added.values()])assert(same(records.get(row.id),row),'Verification failed for '+table)
+ }
+ assert(same(from,await read(source)),'Source changed during copy')
+ return {...stats,inserted:rows.size,verifiedTotal:after.findings.length}
+}
