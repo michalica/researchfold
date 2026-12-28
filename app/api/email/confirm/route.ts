@@ -21,7 +21,21 @@ export function GET(){
   button.disabled=true
   try{
    const response=await fetch('/api/email',{method:'POST',headers:{'content-type':'application/json','x-relay-client':'notebook'},body:JSON.stringify({action:'confirm',token})})
-   if(response.ok){location.replace('/');return}
+   if(response.ok){
+    let hash=''
+    try{
+     const pending=JSON.parse(sessionStorage.getItem('rf-mcp-resume')||'null')
+     sessionStorage.removeItem('rf-mcp-resume')
+     if(pending?.expires>Date.now()&&pending.hash.startsWith('#login:'))hash=pending.hash
+    }catch{}
+    if(!hash&&'BroadcastChannel' in window){
+     const channel=new BroadcastChannel('rf-login')
+     channel.postMessage('signed-in')
+     channel.close()
+    }
+    location.replace('/'+hash)
+    return
+   }
    statusText.textContent=(await response.json()).message
   }catch{statusText.textContent='Unable to sign in. Please try again.';button.disabled=false}
  }

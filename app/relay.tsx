@@ -13,6 +13,7 @@ import {kindLabel,type Note,type Snapshot,chainIndex,directAnswers,questionQueue
 import {ResearchMap} from './graph'
 import {How,McpSetup,connectionTitle} from './how'
 import {QuestionForm} from './questions'
+import {loginReturn} from '@/lib/login-return.mjs'
 import {SignInOptions,loginRequest} from './email-login'
 import {Directory,NewSpace} from './spaces'
 import {topicList} from '@/lib/model'
@@ -31,6 +32,8 @@ const empty:Snapshot={items:[],flags:[],admin:false,member:false}
 export default function Relay({initial,start,signIn,signOut,googleClient,emailLogin=false}:{emailLogin?:boolean,googleClient:string,initial:Snapshot|null,start:string,signIn:string,signOut:string}){
  const practice=usePractice()
  const [loginOpen,setLoginOpen]=useState(false)
+ const [returnPath,setReturnPath]=useState('')
+ const signInTitle=returnPath?'Sign in to continue':'Sign in to contribute'
  const [url,setUrl]=useState(start)
  const [data,setData]=useState<Snapshot>(initial||empty)
  const [failure,setFailure]=useState(!initial)
@@ -86,7 +89,8 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
   try{
    const result=await loginRequest({action:'google',token})
    if(!result.ok)return false
-   location.reload()
+   if(returnPath)resumeConnection(returnPath)
+   else location.reload()
    return true
   }catch{return false}
  }
@@ -144,13 +148,28 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
    document.getElementById('chain')?.scrollIntoView()
   }
  },[incomplete,fid])
+ function resumeConnection(path:string){
+  try{sessionStorage.removeItem('rf-mcp-resume')}catch{}
+  location.replace(path)
+ }
+ // A magic link may finish in a separate tab. Verify the session before resuming.
+ useEffect(()=>{
+  if(!returnPath)return
+  if(data.member){resumeConnection(returnPath);return}
+  if(!('BroadcastChannel' in window))return
+  const channel=new BroadcastChannel('rf-login')
+  channel.onmessage=()=>void currentRefresh.current()
+  return ()=>channel.close()
+ },[returnPath,data.member])
  const currentRefresh=useRef(refresh)
  useEffect(()=>{currentRefresh.current=refresh})
  useEffect(()=>{
   const pop=()=>{setLoginOpen(false);setUrl(location.pathname+location.search);setMenu(false);setProfile(false);setModal('');setLimit(6)}
   if(!practice){
    pop()
-   if(location.hash==='#login'&&!data.member)setLoginOpen(true)
+   const resume=loginReturn(location.hash)
+   setReturnPath(resume)
+   if((resume||location.hash==='#login')&&!data.member)setLoginOpen(true)
   }
   const refocus=()=>{if(document.visibilityState==='visible')void currentRefresh.current()}
   const keys=(e:KeyboardEvent)=>{
@@ -192,6 +211,11 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  }
  function closeSignIn(){
   setLoginOpen(false)
+  if(returnPath){
+   setReturnPath('')
+   history.replaceState(null,'',location.pathname+location.search)
+   try{sessionStorage.removeItem('rf-mcp-resume')}catch{}
+  }
   if(creatingSpace)nav(inSpace('spaces'),false,true)
   else if(write)nav(hydrate(backParams),false,true)
  }
@@ -359,9 +383,10 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  {error&&<p role="alert">{error}</p>}
  <div className="actions"><button disabled={postBusy} className="btn primary" onClick={()=>moderate(modal,finding.id)}>Confirm removal</button><button className="btn" onClick={()=>setModal('')}>Cancel</button></div>
  </Modal>}
- {!data.member&&(needsSignIn||loginOpen)&&<Modal slim label="Sign in to contribute" onClose={closeSignIn}>
-  <h2>Sign in to contribute</h2>
-  <p>You can read findings and explore sources while signed out. Sign in to ask a question, share research or start a space.</p>
+ {!data.member&&(needsSignIn||loginOpen)&&<Modal slim label={signInTitle} onClose={closeSignIn}>
+  <h2>{signInTitle}</h2>
+  {returnPath?<p>After signing in, you’ll return to Researchfold to review the connection.</p>:
+  <p>You can read findings and explore sources while signed out. Sign in to ask a question, share research or start a space.</p>}
   <SignInOptions googleClient={googleClient} emailLogin={emailLogin&&!practice} onLogin={loginGoogle}/>
   {!practice&&<PolicyLinks/>}
   <div className="actions">

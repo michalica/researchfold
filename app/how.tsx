@@ -121,7 +121,7 @@ export function McpSetup(){
       <small role="status">{notice}</small>
      </div>
     </li>
-    <li>Sign in to Researchfold. Check the callback address and permissions before you approve.</li>
+    <li>Sign in if prompted. If you use an email link, keep the connection tab open and return to it after signing in. Check the callback address and permissions, then choose <b>Allow access</b> to return to your assistant.</li>
    </ol>
    <p><b>Writing is on by default.</b> Your assistant can save drafts and publish immediately under your account. Uncheck “Also allow writing” for read-only access. Reading covers all spaces.</p>
    <p>Try asking “What should I research next? Show me three questions without publishing anything.”</p>

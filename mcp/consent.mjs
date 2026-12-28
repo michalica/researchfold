@@ -1,3 +1,4 @@
+import {loginFragment} from '../lib/login-return.mjs'
 import {auth,site,read,write,scopes,environment} from './provider.mjs'
 import {appName} from '../lib/mcp-endpoints.mjs'
 import {sessionIdentity} from '../lib/web-login'
@@ -25,8 +26,12 @@ export async function consent(req,db){
  if(post&&(req.headers.get('origin')!==site||!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')))return new Response(null,{status:403})
  if(url.href.length>12000||Number(req.headers.get('content-length'))>4096)return new Response(null,{status:413})
  const user=await sessionIdentity(db,req.headers)
- if(!user)return page('Sign in to Researchfold',`<p>Open Researchfold in another tab and sign in with Google or an email link. Then return here to continue.</p>
- <a class="action" href="/#login" target="_blank" rel="noopener noreferrer">Sign in</a> <a href="${esc(url.href)}">Continue</a>`,new Headers(),401)
+ if(!user){
+  if(post)return invalid()
+  return new Response(null,{status:303,headers:{
+   Location:site+'/'+loginFragment(url),'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'
+  }})
+ }
  const oauth=auth.getOAuthApi(environment(db))
  const userId=await draftScope(user)
  const account='<input type="hidden" name="account" value="'+userId+'">'

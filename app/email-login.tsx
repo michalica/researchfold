@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
+import {loginReturn} from '@/lib/login-return.mjs'
 import {GoogleButton} from './google'
 
 export function SignInOptions({googleClient,emailLogin,onLogin}:{googleClient:string,emailLogin:boolean,onLogin:(token:string)=>Promise<boolean>}){
@@ -48,6 +49,12 @@ export function EmailLogin(){
   setMessage('')
   try{
    const response=await loginRequest({action:'request',email})
+   if(response.ok){
+    try{
+     if(loginReturn(location.hash))sessionStorage.setItem('rf-mcp-resume',JSON.stringify({hash:location.hash,expires:Date.now()+900000}))
+     else sessionStorage.removeItem('rf-mcp-resume')
+    }catch{/* The original tab can still resume after a session refresh. */}
+   }
    if(response.ok||response.status===429||response.status===503){
     const delay=Math.min(3600,Math.max(60,Number(response.headers.get('Retry-After'))||60))
     const until=Date.now()+delay*1000

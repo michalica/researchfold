@@ -1,3 +1,4 @@
+import {loginReturn} from '../lib/login-return.mjs'
 import {DatabaseSync} from "node:sqlite";
 import {strict as assert} from "node:assert";
 import {mkdirSync,readdirSync,readFileSync} from "node:fs";
@@ -66,19 +67,28 @@ await db.prepare('INSERT INTO login_sessions(digest,uid,expires) VALUES(?,?,?)')
 const params={client_id,redirect_uri,response_type:'code',resource,scope:'research:read research:write',state:'test-state',code_challenge:hash(verifier,'base64url'),code_challenge_method:'S256'}
 const authorize=meta.authorization_endpoint
 const start=authorize+'?'+new URLSearchParams(params)
-assert.equal((await send(start)).status,401)
+const login=await send(start)
+assert.equal(login.status,303)
+assert.equal(login.headers.get('referrer-policy'),'no-referrer')
+const loginUrl=new URL(login.headers.get('location'))
+assert.equal(loginUrl.origin+loginUrl.pathname+loginUrl.search,site+'/')
+const resumed=site+loginReturn(loginUrl.hash)
+assert.equal(resumed,start)
+for(const hash of ['#login',' #login:/connections','#login://example.org','#login:/oauth/authorize/../bad','#login:https://example.org','#login:/connections.evil'])assert.equal(loginReturn(hash),'')
+assert.equal(loginReturn(new URL((await send(site+'/connections')).headers.get('location')).hash),'/connections')
+assert.equal((await send(authorize,post({decision:'approve'},{origin:site}))).status,400)
 const headers={cookie,origin:site}
 assert.equal((await send(start.replace('S256','plain'),{headers})).status,400)
 const field=(html,key)=>html.match(new RegExp('name="'+key+'" value="([^"]+)"'))[1]
 async function grant(write,decision='approve'){
- const page=await send(start,{headers})
+ const page=await send(resumed,{headers})
  assert.equal(page.status,200)
  assert.equal(page.headers.get('referrer-policy'),'strict-origin')
  const html=await page.text()
  assert.match(html,/<input type="checkbox" name="write" value="yes" checked>/)
  if(process.argv.includes('--browser')&&decision==='deny'){
   const {checkPost}=await import('./oauth-browser.mjs')
-  await checkPost(html,page.headers)
+  await checkPost(html,page.headers,loginUrl.hash,loginReturn(loginUrl.hash))
  }
  assert.ok(!html.includes('<app>'))
  const cookies=page.headers.get('set-cookie').split(';')[0]

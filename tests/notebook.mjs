@@ -1,3 +1,5 @@
+import {runInNewContext} from 'node:vm'
+import {GET as emailConfirmPage} from '../app/api/email/confirm/route'
 import {DatabaseSync} from "node:sqlite";
 import {strict as assert} from "node:assert";
 import {readdirSync,readFileSync} from "node:fs";
@@ -790,4 +792,27 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  await update(db,owner,{action:'withdraw',id:answer.id})
  assert.equal(base.prepare('SELECT tools_used FROM findings WHERE id=?').get(answer.id).tools_used,'[]')
  console.log('PASS | Optional CellGemma requirements, web and MCP disclosures, prompts, synthesis and withdrawal.')
+}
+
+// Run the confirmation page with a synthetic email token, without sending mail.
+{
+ const source=(await emailConfirmPage().text()).match(/<script[^>]*>([\s\S]*?)<\/script>/)[1]
+ const hash='#login:/oauth/authorize?state=synthetic%2Fvalue'
+ for(const pending of [null,{hash,expires:Date.now()+60000},{hash,expires:0}]){
+  let destination,notified=false
+  const button={}
+  const context={
+   location:{hash:'#synthetic',pathname:'/api/email/confirm',replace:path=>destination=path},
+   history:{replaceState(){}},document:{querySelector:()=>button},
+   sessionStorage:{getItem:()=>JSON.stringify(pending),removeItem(){}},
+   window:{BroadcastChannel:true},BroadcastChannel:class{postMessage(){notified=true} close(){}},
+   fetch:async()=>({ok:true})
+  }
+  runInNewContext(source,context)
+  assert.equal(destination,undefined)
+  await button.onclick()
+  assert.equal(destination,pending?.expires?'/'+hash:'/')
+  assert.equal(notified,!pending?.expires)
+ }
+ console.log('PASS | Email confirmation resumes current MCP tab or signals the original tab.')
 }
