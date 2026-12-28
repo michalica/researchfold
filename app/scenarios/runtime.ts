@@ -87,7 +87,7 @@ export function makePractice(story:Story):Practice{
   return {id:parent.id}
  }
  return {
-  story:story.id,read:()=>state,change,setMember,storage,initialBookmarks:story.id==='bookmarks'?['summary','exception']:[],
+  story:story.id,read:()=>state,change,setMember,storage,
   sample:(parent,selected)=>exampleReply(parent,state.items,selected),sampleSource:protocol,
   link:path=>link(path.includes('practice-')?'/'+story.route:path),
   async download(query){

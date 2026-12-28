@@ -6,7 +6,6 @@ type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 export type Practice={
   story:string
   storage:Store
-  initialBookmarks:string[]
   read:()=>Snapshot
   setMember:(member:boolean)=>Snapshot
   change:(request:unknown)=>{id:string}

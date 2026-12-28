@@ -15,6 +15,7 @@ await build({
  stdin:{contents:`
  import {createRoot} from 'react-dom/client'
  import {RequireCellGemma} from './app/tool-requirement'
+ import {SignInOptions} from './app/email-login'
  import {Depth} from './app/questions'
  import {LoadingIndicator} from './app/loading-indicator'
  import Canvas from './app/scenarios/preview/canvas'
@@ -33,6 +34,8 @@ await build({
   await tick()
   await document.fonts.ready
   check($('.space-picker select').value==='','global default')
+  check($('.hero h1').textContent==='Build on what others discover.','global headline')
+  check($('.hero .search input').placeholder==='Search findings and questions…','global search')
   const labels=[...document.querySelectorAll('.entry-space')].map(e=>e.textContent)
   check(labels.includes('Sleep science')&&labels.includes('Multiple sclerosis'),'cross-space labels')
   check($('.research-ribbon canvas').width>1,'hero canvas')
@@ -58,10 +61,27 @@ await build({
   check(!$('.hero')&&$('.space-picker select').value==='sleep','detail selection')
   await choose('ms')
   check($('.hero h1').textContent==='Multiple sclerosis','switch from detail')
-  document.querySelectorAll('.header nav button')[1].click()
+  const navButtons=[...document.querySelectorAll('.header nav button')]
+  check(!navButtons.some(button=>button.textContent==='Chains'),'simplified navigation')
+  check(!$('.bookmark,.savelink'),'no browser bookmarks')
+  navButtons.find(button=>button.textContent==='My contributions').click()
+  await tick()
+  check($('main h1').textContent==='My contributions','published work')
+  check(document.querySelectorAll('.entry').length===1&&$('.entry h2').textContent==='An earlier scan could count','only own posts')
+  await choose('sleep')
+  check(!$('.entry')&&$('.empty h2').textContent==='No contributions found','filter contributions by space')
+  await choose('')
+  check(document.querySelectorAll('.entry').length===1,'all spaces contributions')
+  navButtons.find(button=>button.textContent==='Graph').click()
   await tick()
   await choose('sleep')
-  check($('main h1').textContent==='Research chains','keep chains view')
+  const layout=()=>$('.map-switch button[aria-pressed=true]')?.textContent
+  check(layout()==='Tree','graph defaults to tree across spaces')
+  $('.map-switch button[aria-pressed=false]').click()
+  await tick()
+  check(layout()==='Network','network switch')
+  await choose('ms')
+  check(layout()==='Network','preserve network across spaces')
   $('.brand').click()
   await tick()
   check($('.space-picker select').value==='','home reset')
@@ -80,6 +100,46 @@ await build({
   const icon=panel.querySelector('[role=status] .research-spinner')
   check(icon.getBoundingClientRect().width>0&&icon.getAttribute('aria-hidden')==='true','loading indicator')
   check(getComputedStyle(icon).animationName===(matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'research-orbit'),'spinner motion')
+  // Capture the Google SDK request and render options without contacting Google.
+  Object.defineProperty(navigator,'language',{value:'sk-SK',configurable:true})
+  const append=document.head.appendChild
+  let sdk,options
+  document.head.appendChild=function(node){
+   if(node.id!=='google-identity-services')return append.call(this,node)
+   sdk=new URL(node.src)
+   return node
+  }
+  window.google={accounts:{id:{initialize(){},renderButton(el,opts){options=opts}}}}
+  const signIn=document.createElement('div')
+  document.body.append(signIn)
+  const loginRoot=createRoot(signIn)
+  loginRoot.render(<SignInOptions googleClient="test" emailLogin onLogin={async()=>false}/>)
+  await tick()
+  document.head.appendChild=append
+  check(sdk?.searchParams.get('hl')==='en','Google SDK language')
+  check(options?.locale==='en'&&options.text==='continue_with','English Google button with Slovak browser')
+  check(options.theme==='filled_blue'&&+options.width<=400,'primary Google button')
+  const more=signIn.querySelector('details')
+  check(signIn.firstElementChild.matches('.google-login')&&!more.open,'Google first with email collapsed')
+  more.querySelector('summary').click()
+  check(more.open&&more.querySelector('input[type=email]'),'email option opens')
+  loginRoot.render(<SignInOptions googleClient="" emailLogin onLogin={async()=>false}/>)
+  await tick()
+  check(!signIn.querySelector('details')&&signIn.querySelector('input[type=email]'),'direct email fallback')
+  const originalFetch=window.fetch
+  let sends=0
+  window.fetch=async()=>{sends++;return {ok:true,headers:new Headers(),json:async()=>({message:'Sent'})}}
+  const submit=()=>signIn.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))
+  submit()
+  await tick()
+  const send=signIn.querySelector('button')
+  check(send.disabled&&send.textContent.includes('Try again in'),'email cooldown')
+  submit()
+  await tick()
+  check(sends===1,'repeat submit blocked')
+  window.fetch=originalFetch
+  loginRoot.unmount()
+  sessionStorage.removeItem('rf-link-retry-at')
   document.body.dataset.result='pass'
  }
  run().catch(error=>document.body.dataset.result=error.message)

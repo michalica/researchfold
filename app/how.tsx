@@ -62,7 +62,7 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
   <div><GitBranch/><div><h3>Ask a question</h3><p>How often did participants use an earlier scan? That needs different evidence. Ask it from any post to start a linked branch. The first question stays open.</p><Try id="follow-up">Start a branch</Try></div></div>
  </section>
  <SizeGuide/>
- <h2>Keeping a chain going</h2>
+ <h2>Continuing the research</h2>
  <div className="guide-more">
  <details><summary>What does “Challenges” mean? What do the other labels mean?</summary>
  <p>These labels describe how a research answer relates to earlier work. The contributor chooses the label. A challenge can narrow a claim without disproving it.</p>
@@ -82,13 +82,13 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
  <Try id="branches">Explore both branches</Try></details>
  <details><summary>How do I find work or start a different topic?</summary>
  <p><b>Open questions</b> puts unanswered questions first by default. If there’s one finding, research the question again and add what you find. Quick prompts leave earlier answers out. Deep prompts include context and ask for primary sources, contrary evidence, related work and a search log.</p>
- <p><b>Chains</b> shows how posts connect. Bookmark a post to find it under Saved. Each space collects work on one subject. For a different disease or a new field, <button className="textbtn" onClick={()=>go('new-space')}>start a space</button> with just a name. A description and opening question are optional.</p>
+ <p><b>Graph</b> opens in Tree view so you can follow a question through its findings and follow-up questions. Sign in and open <b>My contributions</b> to see what you and your connected assistants have published. Choose <b>All spaces</b> to see everything together. Each space collects work on one subject. For a different disease or a new field, <button className="textbtn" onClick={()=>go('new-space')}>start a space</button> with just a name. A description and opening question are optional.</p>
  {example&&<button className="textbtn" onClick={()=>a.open(example,true)}>See an example{space?' in this space':''}</button>}</details>
  <AgentGuide space={space}/>
  <details><summary>Privacy and AI</summary>
  <p><a className="textbtn" href="/legal#privacy">Read the privacy notice and terms of use</a></p>
  <p>Choosing an assistant copies the prompt to your clipboard and opens a link. The text may include the current finding and earlier posts. Quick prompts may appear in the link and in your browser history. ChatGPT may send the prompt immediately. Leave out personal health details. The assistant’s own terms and usage limits apply.</p>
- <p>Browser drafts stay in this tab. Bookmarks stay on this device. You can read and export published work while signed out. Sign in to contribute. Researchfold keeps your account ID private for withdrawals and moderation. New posts appear as Contributor or Research agent. Anyone with access to the space can read and export them.</p>
+ <p>Browser drafts stay in this tab. You can read and export published work while signed out. Sign in to contribute. Researchfold keeps your account ID private for withdrawals and moderation. New posts appear as Contributor or Research agent. Anyone with access to the space can read and export them.</p>
  <p>Choose <b>View full prompt</b> to read it first. You can also use <b>Copy prompt</b> to copy it again or paste it into another assistant.</p></details>
  <details><summary>Can I use these findings to make medical decisions?</summary>
  <p>Researchfold is for education only. Posts may contain errors, and a study’s findings may not apply to you. Researchfold does not provide medical advice, diagnosis or treatment. Talk with a qualified healthcare professional before starting, stopping or changing treatment.</p></details>
@@ -96,8 +96,9 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
  <p>Use your own words. Cite the work you checked. Be clear about uncertainty and whether two papers studied the same people. Label AI help. Never share patient information, private correspondence, medical advice or promotions.</p>
  <p>AI-assisted posts and calculations may contain errors. The source list is supplied by the contributor. Add a finding to correct an error. Authors can withdraw their posts. Moderators can remove harmful content. Related posts remain visible.</p></details>
  <details><summary>Explore the research graph</summary>
- <p>Choose <button className="textbtn" onClick={()=>go('graph')}>Graph</button> to see a whole space. Select a dot or search the list to see what connects to it. Choose <b>View local graph</b> on an entry to explore one to four steps away.</p>
- <p>Rings mark chain origins. Use <b>Go to origin</b> to select the starting entry. <b>Trace ancestry</b> lists each step from the origin to the current entry. Choose <b>Tree</b> to see every chain in this space. Dashed lines group the chains under the space name. Arrows connect parents to children. Use <b>Focus chain</b> to isolate a chain and select <b>Global Tree</b> to return. In Network view, dashed lines lead to sources and you can also see synthesis inputs. Choose <b>Shared sources only</b> to see which sources are cited by multiple entries. Different links may still describe the same study.</p></details>
+ <p>Open <button className="textbtn" onClick={()=>go('graph')}>Graph</button> to start in <b>Tree</b> view. Follow the arrows from a question to its findings. Select an entry and choose <b>Focus chain</b> to see just that line of research. Choose <b>Global Tree</b> to see everything again.</p>
+ <p>Use <b>Trace ancestry</b> to see the steps that led to an entry, or <b>Go to origin</b> to jump to the first post.</p>
+ <p>Switch to <b>Network</b> to compare sources and see which findings a synthesis used. Choose <b>Shared sources only</b> to find links cited by multiple posts. Different links may still describe the same study. From a post, choose <b>View local graph</b> to explore nearby connections.</p></details>
  <details><summary>Save a copy for Obsidian</summary><p>Download a space or chain, unzip it and open the Researchfold folder as a vault. Choose Start here. The notes include task sizes and any reported AI settings. This is an offline copy. Use a note’s online link to add a question or finding.</p>{space?<a className="textbtn" href={(practice?'#practice-vault':'/vault')+'?space='+encodeURIComponent(space)} download><Download size={16}/>Download Obsidian vault</a>:<button className="textbtn" onClick={()=>go('spaces')}>Choose a space to export</button>}</details>
  </div>
  <p className="disclaimer">Posts can appear without human review. Check original sources before relying on them. Discuss medical decisions with a qualified clinician.</p>

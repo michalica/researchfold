@@ -3,6 +3,11 @@ on:
   push:
     branches: [staging]
   workflow_dispatch:
+    inputs:
+      promote_web:
+        description: Deploy website to staging, verify it, then promote the same revision to production
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: researchfold-staging
@@ -23,7 +28,7 @@ jobs:
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true'
+    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true' && !inputs.promote_web && github.event.before != '80695d91cf76370fc566c07f401067de7db10b34'
     environment: staging
     runs-on: ubuntu-latest
     steps:
@@ -48,3 +53,58 @@ jobs:
         if: vars.ENABLE_CF_MCP_STAGING == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  release_staging:
+    needs: verify
+    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.promote_web) || (github.event_name == 'push' && github.event.before == '80695d91cf76370fc566c07f401067de7db10b34' && github.run_attempt == 1))
+    environment: staging
+    runs-on: ubuntu-latest
+    env:
+      RF_TARGET: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node scripts/release-web.mjs prepare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: npm run build
+      - run: node scripts/stage.mjs check
+      - run: node scripts/release-web.mjs deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: node scripts/mcp-smoke.mjs
+
+  release_production:
+    needs: release_staging
+    environment: production
+    concurrency: researchfold-production
+    runs-on: ubuntu-latest
+    env:
+      RF_TARGET: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node scripts/release-web.mjs prepare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: npm run build
+      - run: |
+          node tests/mcp-oauth.mjs --workerd --production
+          node scripts/production.mjs
+      - run: node scripts/release-web.mjs deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: node scripts/production-domains.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: node scripts/mcp-smoke.mjs

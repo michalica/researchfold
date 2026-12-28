@@ -4,30 +4,27 @@ import {SpacePicker} from './space-picker'
 import {recommend} from '@/lib/recommendations'
 import {RequiredBadge} from './tool-requirement'
 import {ResearchRibbon} from './research-ribbon'
-import {mergeFeed,readKey,spacePath} from '@/lib/pages'
+import {mergeFeed,readKey,spacePath,pageView} from '@/lib/pages'
 import {PolicyLinks} from './policy-links'
 import {usePractice} from './practice'
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {Bookmark,Download,Search,X,Plus,Menu,SlidersHorizontal,Sparkles,GitFork,FlaskConical,BookOpen,Home,LogOut,UserRound,Shield,Check,Rows3,CircleHelp,Link2,PenLine,ChevronDown,Flag} from 'lucide-react'
+import {Download,Search,X,Plus,Menu,SlidersHorizontal,Sparkles,GitFork,FlaskConical,BookOpen,Home,LogOut,UserRound,Shield,Check,Rows3,CircleHelp,Link2,PenLine,ChevronDown,Flag} from 'lucide-react'
 import {kindLabel,type Note,type Snapshot,chainIndex,directAnswers,questionQueue,neat} from '@/lib/model'
 import {ResearchMap} from './graph'
 import {How,McpSetup,connectionTitle} from './how'
 import {QuestionForm} from './questions'
-import {EmailLogin,loginRequest} from './email-login'
-import {GoogleButton} from './google'
+import {SignInOptions,loginRequest} from './email-login'
 import {Directory,NewSpace} from './spaces'
 import {topicList} from '@/lib/model'
 import {copyText} from '@/lib/research'
 import {Modal,Guide,Choice} from './editor'
 import {type Actions,count,Featured,Entry,Detail,live} from './notebook'
 
-const tabs=[['explore','Explore'],['chains','Chains'],['graph','Graph'],['spaces','Spaces'],['how','How it works']]
+const tabs=[['explore','Explore'],['graph','Graph'],['spaces','Spaces'],['how','How it works']]
 const options=['Recommended','Newest','Most connected']
 const searchFor=(n:Note)=>neat([n.alias,n.title,n.topic,n.kind,kindLabel(n.kind),...(n.requiredTools??[]),...(n.toolsUsed??[]),n.body,n.report,n.question,n.basis,n.limitation,...n.sources.flatMap(s=>[s.url,s.label])].join(' '))
 const intro:Record<string,string[]>={
- chains:['Research chains','Follow an original finding through its extensions and challenges. Select any step to continue the chain.'],
- saved:['Saved findings','Your bookmarks are stored in this browser on this device.'],
- mine:['My findings','Start a new question or build on a contribution you’ve already published.'],
+ mine:['My contributions','Questions, findings and syntheses published by you or your connected assistants.'],
  moderation:['Reported findings','Review concerns, dismiss a report or remove a harmful post.'],
 }
 const empty:Snapshot={items:[],flags:[],admin:false,member:false}
@@ -37,7 +34,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  const [url,setUrl]=useState(start)
  const [data,setData]=useState<Snapshot>(initial||empty)
  const [failure,setFailure]=useState(!initial)
- const [saved,setSaved]=useState<string[]>(practice?.initialBookmarks||[]),[message,setMessage]=useState(''),[menu,setMenu]=useState(false),[profile,setProfile]=useState(false)
+ const [message,setMessage]=useState(''),[menu,setMenu]=useState(false),[profile,setProfile]=useState(false)
  const [limit,setLimit]=useState(6),[filters,setFilters]=useState(false)
  const [modal,setModal]=useState(''),[error,setError]=useState('')
  const [postBusy,setPostBusy]=useState(false)
@@ -46,7 +43,8 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  const scrollToChain=useRef('')
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null)
  const params=new URL(url,'https://relay.local').searchParams
- const requestedView=params.get('view')||'explore'
+ const requestedView=pageView(params)
+ const treeLayout=params.get('layout')!=='network'
  const view=(requestedView==='moderation'&&!data.admin||requestedView==='mine'&&!data.member)?'explore':requestedView
  const q=params.get('q')||'',topic=params.get('topic')||'All topics',sort=params.get('sort')||options[0]
  const fid=params.get('finding'),write=params.get('write')
@@ -72,7 +70,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  const [destination,setDestination]=useState('')
  function switchSpace(id:string){
   const next=fid||write||['spaces','new-space'].includes(view)?'explore':view
-  nav(spacePath(id,next,params.get('layout')==='tree'))
+  nav(spacePath(id,next,treeLayout))
  }
  const pending=write&&['new','m-new'].includes(write)
  const front=!fid&&['explore','questions'].includes(view)
@@ -149,7 +147,6 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  const currentRefresh=useRef(refresh)
  useEffect(()=>{currentRefresh.current=refresh})
  useEffect(()=>{
-  if(!practice)try{const b=JSON.parse(localStorage.getItem('relay:saved')||'[]');if(Array.isArray(b))setSaved(b)}catch{}
   const pop=()=>{setLoginOpen(false);setUrl(location.pathname+location.search);setMenu(false);setProfile(false);setModal('');setLimit(6)}
   if(!practice){
    pop()
@@ -198,16 +195,10 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
   if(creatingSpace)nav(inSpace('spaces'),false,true)
   else if(write)nav(hydrate(backParams),false,true)
  }
- const graphPath=(id:string)=>inSpace('graph')+(id?'&focus='+encodeURIComponent(id):'')
+ const graphPath=(id:string,tree=false)=>spacePath(space,'graph',tree)+(id?'&focus='+encodeURIComponent(id):'')
  const a:Actions={
   graph:n=>nav(graphPath(n.id)),
   signIn:data.member?null:logIn,
-  saved,save:(n)=>{
-   const add=!saved.includes(n.id),next=add?[...saved,n.id]:saved.filter(id=>id!==n.id)
-   setSaved(next)
-   if(practice){flash(add?'Saved in this scenario':'Bookmark removed');return}
-   try{localStorage.setItem('relay:saved',JSON.stringify(next));flash(add?'Saved in this browser':'Removed from saved findings')}catch{flash('Bookmarks are only available until this page reloads.')}
-  },
   write:(n,manual=false)=>compose(n,'answer',manual),
   ask:n=>compose(n,'ask'),
   synthesize:n=>compose(n,'synthesis'),
@@ -247,20 +238,13 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  }
  const flags=new Set(data.flags.map(f=>f.entry))
  const counts=new Map<Note[],number>()
- const heads=new Map<Note[],Note|undefined>()
  const feed=data.feed?new Set(data.feed):null
- const active=(!space&&['moderation','mine','saved'].includes(view)?data.items:activeSpace).filter(live)
+ const active=(!space&&['moderation','mine'].includes(view)?data.items:activeSpace).filter(live)
  let rows=active.filter(n=>{
   if(feed&&!feed.has(n.id))return false
-  if(view==='saved'&&!saved.includes(n.id))return false
   if(view==='mine'&&!n.mine)return false
   if(view==='moderation'&&!flags.has(n.id))return false
   if(view==='questions'&&(!n.question||(effort!=='all'&&n.effort!==effort)))return false
-  if(view==='chains'){
-   const branch=index.get(n.id)!
-   if(!heads.has(branch))heads.set(branch,branch.find(live))
-   if(heads.get(branch)?.id!==n.id)return false
-  }
   if(topic!=='All topics'&&topic!==n.topic)return false
   if(q&&!neat(q).split(/\s+/).every(word=>searchFor(n).includes(word)))return false
   return true
@@ -276,22 +260,24 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  const emptySpace=!!space&&front&&!archived&&!failure&&!activeSpace.some(live)
  const firstOpen=questionQueue(rows.filter(n=>n.space===space),'all',activeSpace)[0]||null
  const brand=<a className="brand" aria-label="Researchfold" href={practice?.link('/')||'/'} onClick={e=>{e.preventDefault();nav('/')}}><img src="/favicon.svg" height="41" width="41" alt=""/>researchfold</a>
- const links=tabs.map(([v,label])=><button key={v} onClick={()=>go(v)} className={(view===v||v==='explore'&&view==='questions')&&!fid?'active':''}>{label}</button>)
+ const links=<>{tabs.map(([v,label])=><button key={v} onClick={()=>go(v)} className={(view===v||v==='explore'&&view==='questions')&&!fid?'active':''}>{label}</button>)}
+  {data.member&&<button className={view==='mine'&&!fid?'active':''} onClick={()=>go('mine')}>My contributions</button>}
+ </>
  const auth=data.member?<div className="user">
   <button className="bare" aria-expanded={profile} aria-label="Account" onClick={()=>setProfile(!profile)}><UserRound size={20}/><ChevronDown size={14}/></button>
-  {profile&&<div className="popover"><button onClick={()=>go('mine')}><PenLine/>My findings</button>{data.admin&&<button onClick={()=>go('moderation')}><Shield/>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a target="_top" href={signOut}><LogOut/>Sign out</a></div>}
+  {profile&&<div className="popover"><button onClick={()=>go('mine')}><PenLine/>My contributions</button>{data.admin&&<button onClick={()=>go('moderation')}><Shield/>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a target="_top" href={signOut}><LogOut/>Sign out</a></div>}
  </div>:<a className="sign" href={logIn} target="_top">Sign in</a>
  return <div style={{display:'contents'}} onClick={authLink}>
  <header><div className="wrap header">{brand}<SpacePicker spaces={Array.from(rooms.values())} value={space} change={switchSpace}/><nav>{links}</nav>
- <div className="right"><button className={'bare savelink '+(view==='saved'?'active':'')} aria-label="Saved findings" onClick={()=>go('saved')}><Bookmark size={19}/><span>Saved</span></button>{auth}
+ <div className="right">{auth}
  {!incomplete&&data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Add a finding':'Help answer'):'Ask a question'}</button>}
  <button className="bare mobmenu" aria-label="Menu" aria-expanded={menu} onClick={()=>{setMenu(!menu);setProfile(false)}}>{menu?<X/>:<Menu/>}</button></div>
- </div>{menu&&<div className="mobilelinks">{links}<button onClick={()=>go('saved')}>Saved findings</button>{data.member?<><button onClick={()=>go('mine')}>My findings</button>{data.admin&&<button onClick={()=>go('moderation')}>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a href={signOut} target="_top">Sign out</a></>:<a href={logIn} target="_top">Sign in</a>}</div>}</header>
+ </div>{menu&&<div className="mobilelinks">{links}{data.member?<>{data.admin&&<button onClick={()=>go('moderation')}>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a href={signOut} target="_top">Sign out</a></>:<a href={logIn} target="_top">Sign in</a>}</div>}</header>
  {front&&<section className={'hero'+(!space?' global-hero':' generic')}><div className="wrap">
  <ResearchRibbon/>
- {!space?<h1>Research, <i>connected.</i></h1>:<h1>{subject}</h1>}
- <p>{!space?'Explore findings and open questions across all research spaces.':room?.description||'Help answer a question or start your own.'}</p>
- <div className="hero-tools"><form className="search" role="search" onSubmit={e=>{e.preventDefault();document.getElementById('browse')?.scrollIntoView()}}><Search size={21}/><input ref={search} value={q} aria-label="Search findings" placeholder={space?'Search this space':'Search all spaces'} onChange={e=>set('q',e.target.value,true)}/>{q?<button type="button" className="bare" aria-label="Clear search" onClick={()=>set('q','',true)}><X size={17}/></button>:<kbd>/</kbd>}</form>
+ {!space?<h1>Build on what <i>others discover.</i></h1>:<h1>{subject}</h1>}
+ <p>{!space?'Explore findings, investigate open questions, and contribute with your AI.':room?.description||'Help answer a question or start your own.'}</p>
+ <div className="hero-tools"><form className="search" role="search" onSubmit={e=>{e.preventDefault();document.getElementById('browse')?.scrollIntoView()}}><Search size={21}/><input ref={search} value={q} aria-label={space?'Search this space':'Search findings and questions'} placeholder={space?'Search this space':'Search findings and questions…'} onChange={e=>set('q',e.target.value,true)}/>{q?<button type="button" className="bare" aria-label="Clear search" onClick={()=>set('q','',true)}><X size={17}/></button>:<kbd>/</kbd>}</form>
  {!incomplete&&!emptySpace&&!archived&&<button className="btn primary start" onClick={()=>firstOpen?a.write(firstOpen):a.ask(null)}><Plus size={18}/>Contribute</button>}</div>
  <div className="hero-links">
  <button className="textbtn" onClick={()=>act('mcp')}><Link2 size={16}/>{connectionTitle}</button>
@@ -316,11 +302,11 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  {!front&&<button className="crumb" onClick={()=>go('explore')}><Home size={16}/> {subject}</button>}
   {!incomplete&&archived&&!failure&&!['spaces','new-space'].includes(view)&&<div className="notice">This space is closed or unavailable. You can still read any remaining posts. <button className="textbtn" onClick={()=>go('spaces')}>Browse active spaces</button></div>}
  {failure&&<div className="notice" role="alert">Couldn’t load the latest posts. <button className="textbtn" onClick={refresh}>Try again</button></div>}
- {incomplete?(!failure&&<LoadingIndicator label={fid?'Loading finding…':'Loading notebook…'}/>):fid?(finding?<Detail n={finding} all={data.items} a={a} act={act} admin={data.admin}/>:<div className="empty"><h2>Finding unavailable</h2><button className="btn" onClick={()=>go('explore')}>Explore findings</button></div>):view==='spaces'||(creatingSpace&&!data.member)?<Directory spaces={data.spaces??[]} items={data.items} show={id=>nav(linkFor(id))} create={()=>go('new-space')}/>:view==='new-space'?<NewSpace key={data.scope} member={data.member} signIn={logIn} cancel={()=>go('spaces')} save={async p=>{const out=await request(p);nav(linkFor(out.id),true,true);flash(practice?'Practice space created':'Space created. Share the link to invite others.')}}/>:view==='graph'?<ResearchMap subject={subject} key={space+':'+params.get('focus')+':'+params.get('layout')} tree={params.get('layout')==='tree'} layout={(tree,id)=>nav(graphPath(id)+(tree?'&layout=tree':''),false)} items={activeSpace} space={space} focus={params.get('focus')||''} scope={id=>nav(graphPath(id),false)} open={n=>a.open(n)}/>:view==='how'?<How a={a} space={space} go={go} example={activeSpace.find(n=>live(n)&&!n.parent&&activeSpace.some(x=>x.parent===n.id&&live(x)))}/>:<>
+ {incomplete?(!failure&&<LoadingIndicator label={fid?'Loading finding…':'Loading notebook…'}/>):fid?(finding?<Detail n={finding} all={data.items} a={a} act={act} admin={data.admin}/>:<div className="empty"><h2>Finding unavailable</h2><button className="btn" onClick={()=>go('explore')}>Explore findings</button></div>):view==='spaces'||(creatingSpace&&!data.member)?<Directory spaces={data.spaces??[]} items={data.items} show={id=>nav(linkFor(id))} create={()=>go('new-space')}/>:view==='new-space'?<NewSpace key={data.scope} member={data.member} signIn={logIn} cancel={()=>go('spaces')} save={async p=>{const out=await request(p);nav(linkFor(out.id),true,true);flash(practice?'Practice space created':'Space created. Share the link to invite others.')}}/>:view==='graph'?<ResearchMap subject={subject} key={space+':'+params.get('focus')+':'+params.get('layout')} tree={treeLayout} layout={(tree,id)=>nav(graphPath(id,tree),false)} items={activeSpace} space={space} focus={params.get('focus')||''} scope={id=>nav(graphPath(id),false)} open={n=>a.open(n)}/>:view==='how'?<How a={a} space={space} go={go} example={activeSpace.find(n=>live(n)&&!n.parent&&activeSpace.some(x=>x.parent===n.id&&live(x)))}/>:<>
  {intro[view]&&<div className="intro"><h1>{intro[view][0]}</h1><p>{intro[view][1]}</p></div>}
  <div className="grid" id="browse"><section className="feed">
  <div className="toolbar">
- {front?<div className="tabs"><button className={view==='explore'?'active':''} onClick={()=>set('view','')}><Rows3 size={18}/>Findings</button><button className={view==='questions'?'active':''} onClick={()=>set('view','questions')}><CircleHelp size={18}/>Open questions</button></div>:<strong>{count(rows.length,view==='chains'?'chain':'finding')}</strong>}
+ {front?<div className="tabs"><button className={view==='explore'?'active':''} onClick={()=>set('view','')}><Rows3 size={18}/>Findings</button><button className={view==='questions'?'active':''} onClick={()=>set('view','questions')}><CircleHelp size={18}/>Open questions</button></div>:<strong>{count(rows.length,view==='mine'?'contribution':'finding')}</strong>}
  <button className={'btn small '+(filters||topic!=='All topics'||sort!==options[0]?'selected':'')} onClick={()=>setFilters(!filters)} aria-expanded={filters}><SlidersHorizontal size={16}/>Filters</button>
  </div>
  {filters&&<div className="filters"><label>Topic<Choice label="Topic filter" items={['All topics',...Array.from(new Set([...(space?topicList(space):[]),...active.map(n=>n.topic)]))]} value={topic} change={v=>set('topic',v)}/></label>
@@ -335,15 +321,15 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  {view==='moderation'&&error&&<div className="error">{error}</div>}
  {rows.slice(0,limit).map(n=><div key={n.id}>{view==='moderation'&&data.admin&&<div className="notice">{data.flags.filter(f=>f.entry===n.id).map(f=>f.reason).join(' · ')} <button className="textbtn" disabled={postBusy} onClick={()=>moderate('dismiss',n.id)}>Dismiss reports</button></div>}<Entry n={n} all={data.items} a={a} mode={view} spaceLink={!space&&rooms.has(n.space)&&<button className="entry-space" onClick={()=>nav(linkFor(n.space))}><FlaskConical size={14}/>{rooms.get(n.space)?.title}</button>}/></div>)}
  {emptySpace&&<div className="empty">
- <BookOpen size={29}/><h2>Start the first research chain</h2>
+ <BookOpen size={29}/><h2>Start the research</h2>
  <p>Ask what you want to learn or share a finding with its sources.</p>
  <div className="actions">
  <button className="btn primary" onClick={()=>a.ask(null)}>Ask the first question</button>
  <button className="btn" onClick={()=>a.write(null,true)}>Share a finding</button>
  </div></div>}
- {!emptySpace&&!rows.length&&!failure&&<div className="empty"><BookOpen size={29}/><h2>{view==='saved'?'No saved findings yet':view==='moderation'?'No reports to review':'No matching findings'}</h2><p>{view==='saved'?'Use the bookmark icon on any finding to save it here.':'Try another topic or start a new question.'}</p><button className="btn" onClick={()=>go('explore')}>Explore all findings</button></div>}
- {(limit<rows.length||data.cursor)&&<button disabled={paging} aria-busy={paging} className="btn more" onClick={more}>{paging?'Loading':'Show more'} {view==='questions'?'questions':view==='chains'?'chains':'findings'}{paging?<Spinner/>:<ChevronDown size={16}/>}</button>}
- </section><Featured all={activeSpace} a={a} space={space} go={go}/></div>
+ {!emptySpace&&!rows.length&&!failure&&<div className="empty"><BookOpen size={29}/><h2>{view==='mine'?'No contributions found':view==='moderation'?'No reports to review':'No matching findings'}</h2><p>{view==='mine'&&!q&&topic==='All topics'?(space?'Choose All spaces to see contributions elsewhere.':'Ask a question or share a finding to get started.'):'Try another topic or start a new question.'}</p><button className="btn" onClick={()=>go('explore')}>Explore all findings</button></div>}
+ {(limit<rows.length||data.cursor)&&<button disabled={paging} aria-busy={paging} className="btn more" onClick={more}>{paging?'Loading':'Show more'} {view==='questions'?'questions':view==='mine'?'contributions':'findings'}{paging?<Spinner/>:<ChevronDown size={16}/>}</button>}
+ </section>{view!=='mine'&&<Featured all={activeSpace} a={a} space={space} go={go}/>}</div>
  </>}
  </main>
  <footer><div className="wrap">{brand}<p>For education only. Researchfold does not provide medical advice.</p>{!!space&&<a className="textbtn" href={(practice?'#practice-vault':'/vault')+'?space='+encodeURIComponent(space)} download><Download size={16}/> Obsidian vault</a>}<button className="textbtn" onClick={()=>go('how')}>Guidelines</button><a className="textbtn" href="/legal">Terms &amp; privacy</a></div></footer>
@@ -376,13 +362,12 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  {!data.member&&(needsSignIn||loginOpen)&&<Modal slim label="Sign in to contribute" onClose={closeSignIn}>
   <h2>Sign in to contribute</h2>
   <p>You can read findings and explore sources while signed out. Sign in to ask a question, share research or start a space.</p>
- {!practice&&<PolicyLinks/>}
-  {emailLogin&&!practice&&<EmailLogin/>}
-  {googleClient&&<GoogleButton client={googleClient} onLogin={loginGoogle}/>}
+  <SignInOptions googleClient={googleClient} emailLogin={emailLogin&&!practice} onLogin={loginGoogle}/>
+  {!practice&&<PolicyLinks/>}
   <div className="actions">
   {practice&&<a className="btn primary full" href={logIn}>Sign in for practice</a>}
   {!practice&&!emailLogin&&!googleClient&&<p role="status">Sign-in is unavailable in this preview.</p>}
-  <button className="btn full" onClick={closeSignIn}>Keep reading</button>
+  <button className="bare full" onClick={closeSignIn}>Keep reading</button>
   </div>
  </Modal>}
  {message&&<div className="toast" role="status"><Check size={18}/>{message}</div>}

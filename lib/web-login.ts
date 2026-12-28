@@ -71,7 +71,15 @@ async function requestLink(db:D1Database,config:Settings,value:unknown,headers:H
    SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM login_requests WHERE id=?)`)
    .bind(digest,await hash(binding),uid,now+15*minute,reservation)
  ])
- if(!result[4].meta.changes)return reply(429,'Please wait before requesting another link.')
+ if(!result[4].meta.changes){
+  const limit=await db.prepare('SELECT count(*) AS total,min(created) AS oldest,max(created) AS latest FROM login_requests WHERE bucket=? AND created>?')
+   .bind(bucket,now-60*minute).first<{total:number,oldest:number,latest:number}>()
+  const hourly=limit&&limit.total>=5
+  const retry=hourly?Math.max(limit.oldest+60*minute,limit.latest+minute):now+minute
+  const response=reply(429,hourly?'Five links per hour allowed. Please wait before requesting another.':'Please wait before requesting another link.')
+  response.headers.set('Retry-After',String(Math.max(1,Math.ceil((retry-now)/1000))))
+  return response
+ }
  try{
   await config.EMAIL!.send({
    from:config.LOGIN_FROM!,to:email,subject:'Sign in to Researchfold',

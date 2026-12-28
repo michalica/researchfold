@@ -505,14 +505,17 @@ const readFrom=query=>readKey(new URLSearchParams(query))
 assert.equal(readFrom(''),'feed=1')
 assert.equal(readFrom('view=graph&space=ms'),'space=ms')
 assert.equal(readFrom('write=m-two-scans&draft=secret'),'branch=two-scans')
-assert.equal(readFrom('view=saved'),'all')
+assert.equal(readFrom('view=saved'),'feed=1')
+assert.equal(readFrom('view=mine'),'all')
+assert.equal(readFrom('view=mine&space=ms'),'space=ms')
 assert.equal(readFrom('q=private'),'all')
 assert.equal(readFrom('space=ms'),'space=ms')
 assert.equal(readFrom('view=graph'),'all')
 assert.equal(readFrom('write=new'),'space=ms')
 assert.equal(spacePath(''),'/')
 assert.equal(spacePath('ms'),'/?space=ms')
-assert.equal(spacePath('other','graph',true),'/?view=graph&space=other&layout=tree')
+assert.equal(spacePath('other','graph'),'/?view=graph&space=other')
+assert.equal(spacePath('other','graph',false),'/?view=graph&space=other&layout=network')
 assert.equal(spacePath('','how'),'/?view=how')
 const branchPage=await webSnapshot(db,a,'branch=two-scans')
 assert.equal(branchPage.readKey,'branch=two-scans')
@@ -620,6 +623,14 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
   fail=true
   assert.equal((await ask('failure@example.org')).status,503)
   assert.equal(base.prepare('SELECT count(*) n FROM login_links').get().n,0)
+  fail=false
+  for(let n=0;n<5;n++){
+   assert.equal((await ask('hourly@example.org')).status,200)
+   base.exec('UPDATE login_requests SET created=created-61000')
+  }
+  const limited=await ask('hourly@example.org')
+  assert.equal(limited.status,429)
+  assert(Number(limited.headers.get('Retry-After'))>3200)
  }
  console.log('PASS | Cloudflare Email, disposable domain policy, email origin, cooldown, binding, single use, logout, expiry and delivery errors.')
 }

@@ -8,10 +8,15 @@ export function mergeFeed(previous: Snapshot, page: Snapshot): Snapshot {
   return {...page, recommendations:page.recommendations??previous.recommendations, feed:[...ids], items:[...notes.values()]}
 }
 
+export function pageView(params:URLSearchParams){
+ const view=params.get('view')||'explore'
+ return view==='chains'?'graph':view==='saved'?'explore':view
+}
+
 // Share the same read selection between server rendering and client navigation.
 // Do not forward search text, draft links or authentication parameters.
 export function readKey(params: URLSearchParams) {
-  const view=params.get('view')||'explore'
+  const view=pageView(params)
   const id=params.get('finding')||params.get('write')?.replace(/^m-/,'')
   if(id&&id!=='new')return 'branch='+encodeURIComponent(id)
   if(['spaces','new-space'].includes(view))return 'all'
@@ -22,10 +27,10 @@ export function readKey(params: URLSearchParams) {
 }
 
 // A changed space keeps the view, never an old finding, draft, graph focus or filter.
-export function spacePath(id:string,view='explore',tree=false){
+export function spacePath(id:string,view='explore',tree=true){
  const params=new URLSearchParams()
  if(view!=='explore')params.set('view',view)
  if(id)params.set('space',id)
- if(view==='graph'&&tree)params.set('layout','tree')
+ if(view==='graph'&&!tree)params.set('layout','network')
  return params.size?'/?'+params:'/'
 }

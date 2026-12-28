@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Search,X,Monitor,Smartphone,RotateCcw,PanelLeft,Braces,PanelLeftClose,
  CircleHelp,MessageCircle,MessagesSquare,GitFork,ListChecks,FileCheck2,FilePlus2,Network,
- BookOpen,Microscope,PenLine,FileText,FolderOpen,Layers,Plus,Bookmark,History,Lock,
+ BookOpen,Microscope,PenLine,FileText,FolderOpen,Layers,Plus,History,Lock,
  UserRound,Shield,Trash2,FlaskConical,Split,TriangleAlert,Bot,Database,ChevronDown,Copy} from 'lucide-react'
 import {nextWork,directAnswers,chainFor,evidenceFor,neat,type Snapshot} from '@/lib/model'
 import {copyText} from '@/lib/research'
@@ -13,7 +13,7 @@ const icons:Record<string,typeof Search>={
  'open-question':CircleHelp,'first-answer':MessageCircle,'multiple-answers':MessagesSquare,synthesize:ListChecks,
  synthesis:GitFork,'new-evidence':FilePlus2,tree:Network,graph:Network,branches:Network,ask:Plus,quick:Search,'quick-answers':MessagesSquare,independent:Database,repeat:History,
  deep:Microscope,report:BookOpen,manual:PenLine,finding:FileText,'follow-up':Split,agent:Bot,draft:FileCheck2,
- guest:UserRound,reports:Shield,withdraw:Trash2,questions:ListChecks,chains:Network,bookmarks:Bookmark,
+ guest:UserRound,reports:Shield,withdraw:Trash2,questions:ListChecks,chains:Network,contributions:PenLine,
  spaces:Layers,'new-space':FolderOpen,expired:History,archived:Lock
 }
 const groups=Array.from(new Set(stories.map(s=>s.group)))

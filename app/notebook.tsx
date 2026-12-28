@@ -2,13 +2,13 @@
 import {SizeTag} from './workload'
 import {entrySize,workSize,questionSize,defaultSelection,reported,type Size} from '@/lib/workload'
 import {usePractice} from './practice'
-import {Bookmark,BookOpen,Link2,GitFork,FlaskConical,ChartNoAxesCombined,FileText,Lightbulb,Plus,Scale,BookOpenCheck,Sparkles,Microscope,GitBranch,Check,CircleHelp,Download,ChevronDown,ExternalLink} from 'lucide-react'
+import {BookOpen,Link2,GitFork,FlaskConical,ChartNoAxesCombined,FileText,Lightbulb,Plus,Scale,BookOpenCheck,Sparkles,Microscope,GitBranch,Check,CircleHelp,Download,ChevronDown,ExternalLink} from 'lucide-react'
 import {RequiredBadge,ToolDisclosure} from './tool-requirement'
 import {kindLabel,nextWork,relationHelp,type Note,chainIndex,chainFor,directAnswers,effortLabel,evidenceFor,isTask,isAnswer} from '@/lib/model'
 export type Actions={
  graph:(n:Note)=>void
  signIn:string|null
- ask:(n:Note|null)=>void,synthesize:(n:Note)=>void,open:(n:Note,chain?:boolean)=>void,save:(n:Note)=>void,write:(n:Note|null,manual?:boolean)=>void,share:(n:Note)=>void,saved:string[]
+ ask:(n:Note|null)=>void,synthesize:(n:Note)=>void,open:(n:Note,chain?:boolean)=>void,write:(n:Note|null,manual?:boolean)=>void,share:(n:Note)=>void
 }
 export const live=(n:Note)=>n.status==='published'
 export const count=(n:number,s:string)=>n+' '+(n===1?s:s==='entry'?'entries':s+'s')
@@ -23,30 +23,26 @@ function tile(n:Note){
  if(isTask(n))return -1
  return ['MRI & imaging','Hand function','Myelin repair','Biomarkers','Treatment','Progression'].indexOf(n.topic)
 }
-export function Save({n,a}:{n:Note,a:Actions}){
- const b=a.saved.includes(n.id)
- return <button aria-pressed={b} aria-label={b?'Remove bookmark':'Save finding'} title={b?'Remove bookmark':'Save finding'} className={'bare bookmark '+(b?'has':'')} onClick={()=>a.save(n)}><Bookmark size={20} fill={b?'currentColor':'none'}/></button>
-}
 export function Byline({n}:{n:Note}){
  return <span className="byline">{n.original?<img src="/favicon.svg" height="19" width="19" alt=""/>:<span className="av">{n.alias.slice(0,1).toUpperCase()}</span>}<b>{n.alias}</b>{n.assisted&&<span className={n.viaMcp?'assisted agent':'assisted'} title={n.viaMcp?'Published directly by an agent via MCP':'AI-assisted'}><Sparkles size={14}/> {n.viaMcp?'Agent via MCP':'AI-assisted'}</span>}</span>
 }
 export function Entry({n,all,a,mode,spaceLink}:{n:Note,all:Note[],a:Actions,mode:string,spaceLink?:React.ReactNode}){
  const practice=usePractice()
- const qs=mode==='questions',group=mode==='chains',branch=n.card?[]:chainFor(n,all).filter(live),length=n.card?.chain??branch.length,ext=length-1
- const refs=new Set((group?branch:[n]).flatMap(b=>b.sources.map(s=>s.url)))
+ const qs=mode==='questions',length=n.card?.chain??chainFor(n,all).filter(live).length,ext=length-1
+ const refs=new Set(n.sources.map(s=>s.url))
  const t=tile(n),task=qs||isTask(n),answers=n.card?[]:directAnswers(n,all)
  const answerCount=n.card?.answers??answers.length
  return <article className="entry">
   {spaceLink}
-  <div className="entry-top">{task&&!group?<Badge kind={effortLabel(n.effort)} size={questionSize(n.effort)}/>:group?<span className="badge green"><GitFork size={15}/>Research chain</span>:<Badge kind={n.kind} size={entrySize(n,all)}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span><Save n={n} a={a}/></div>
+  <div className="entry-top">{task?<Badge kind={effortLabel(n.effort)} size={questionSize(n.effort)}/>:<Badge kind={n.kind} size={entrySize(n,all)}/>}<span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span></div>
   <RequiredBadge tools={n.requiredTools}/>
-  <a className="summary"  href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n,group)}}}>
+  <a className="summary"  href={practice?.link('/?finding='+n.id)??'/?finding='+n.id} onClick={e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();a.open(n)}}}>
    <div><h2>{qs?n.question:n.title}</h2>{task?<p>{count(answerCount,'finding')}{answerCount>0?' · '+count(n.card?.links??new Set(answers.flatMap(a=>a.sources.map(s=>s.url))).size,'distinct link'):''}{!isTask(n)?' · '+n.title:''}</p>:<p>{n.body.split('\n')[0]}</p>}</div>
    {!qs&&t>=0&&<div className={'tile t'+t} aria-hidden="true"/>}
   </a>
   <div className="meta"><Byline n={n}/>{!!refs.size&&<button className="source-count" onClick={()=>a.open(n)}><FileText size={16}/>{count(refs.size,'source')}</button>}
-   {!task&&(group||ext>0)?<button onClick={()=>a.open(n,true)}><GitFork size={17}/>{count(length,'entry')} in chain</button>:null}
-   {a.signIn?<button className="take" onClick={()=>a.open(n,group)}>{group?'View chain':task?'View question':'Read finding'}</button>:<button className="take" onClick={()=>n.question?a.write(n):a.ask(n)}>{!n.question?'Ask a question':answerCount?'Add a finding':'Help answer'}</button>}
+   {!task&&ext>0?<button onClick={()=>a.open(n,true)}><GitFork size={17}/>{count(length,'entry')} in chain</button>:null}
+   {a.signIn?<button className="take" onClick={()=>a.open(n)}>{task?'View question':'Read finding'}</button>:<button className="take" onClick={()=>n.question?a.write(n):a.ask(n)}>{!n.question?'Ask a question':answerCount?'Add a finding':'Help answer'}</button>}
   </div>
  </article>
 }
@@ -105,7 +101,7 @@ export function Detail({n,all,a,act,admin}:{n:Note,all:Note[],a:Actions,act:(nam
  return <div className="grid detail">
  <article className="article">
  <div className="entry-top"><Badge kind={task?effortLabel(n.effort):n.kind} size={entrySize(n,all)}/><span className="topic">{n.topic}</span><span className="date">{date(n.created)}</span>
- <button className="bare share" title="Copy link" aria-label="Copy link" onClick={()=>a.share(n)}><Link2 size={20}/></button>{live(n)&&<Save n={n} a={a}/>}</div>
+ <button className="bare share" title="Copy link" aria-label="Copy link" onClick={()=>a.share(n)}><Link2 size={20}/></button></div>
  <h1>{n.title}</h1>
  {task&&<RequiredBadge tools={n.requiredTools}/>}
  <ToolDisclosure tools={n.toolsUsed}/>
