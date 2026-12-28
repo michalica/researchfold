@@ -53,7 +53,7 @@ async function inspect(){
  assert.deepEqual(current,migrations.slice(0,current.length))
  const pending=migrations.slice(current.length)
  if(pending.length){
-  assert(action==='prepare'&&pending.every(f=>['0011_plain_english.sql','0012_plain_research_details.sql'].includes(f)))
+  assert(action==='prepare'&&pending.length===1&&pending[0]==='0013_mcp_account_limits.sql')
   mkdirSync('.sites-runtime',{recursive:true})
   const file='.sites-runtime/plain-migrations.json'
   writeFileSync(file,JSON.stringify({name,compatibility_date:'2026-05-01',d1_databases:[{binding:'DB',database_name:name,database_id:id,migrations_dir:'../drizzle'}]}))
@@ -65,6 +65,9 @@ async function inspect(){
   const col=fields.find(c=>c.name==='plain_'+key)
   assert(col&&col.type.toUpperCase()==='TEXT'&&col.notnull===1)
  }
+ const usage=await query('PRAGMA table_info(mcp_usage)')
+ assert.deepEqual(usage.map(c=>c.name),['account','operation','second','second_count','hour_count','day_count'])
+ console.log('Verified account rate limit table on '+target)
  console.log('Verified all six Plain English columns and both Worker bindings on '+target)
  return {google,id}
 }
@@ -101,10 +104,21 @@ if(action==='prepare'){
   await wait(3000)
  }
  if(prod){
-  const res=await fetch(origin+'/api/relay?branch=two-scans',{redirect:'error',signal:AbortSignal.timeout(15000)})
-  assert(res.ok)
-  const data=await res.json()
-  assert(data.items.length&&data.items.every(item=>['plainAim','plainMethod','plainResult','plainWhy','plainConfidence','plainLimits'].every(key=>typeof item[key]==='string')))
+  const keys=['plainAim','plainMethod','plainResult','plainWhy','plainConfidence','plainLimits']
+  async function checkFields(query){
+   for(let i=0;i<20;i++){
+    const res=await fetch(origin+'/api/relay?'+query+'&release='+sha,{redirect:'error',signal:AbortSignal.timeout(15000)})
+    assert(res.ok)
+    const {items}=await res.json()
+    if(items.length&&items.every(item=>keys.every(key=>typeof item[key]==='string')))return items
+    if(i===0)console.log('Waiting for current API version. Rows:',items.length,'fields present:',keys.filter(k=>typeof items[0]?.[k]==='string').length)
+    await wait(3000)
+   }
+   throw Error('Plain English fields missing on '+query.split('=')[0])
+  }
+  const feed=await checkFields('feed=1')
+  const example=feed.find(item=>item.id==='two-scans')||feed[0]
+  await checkFields('branch='+encodeURIComponent(example.id))
   console.log('Verified Plain English fields on public finding API')
  }
  console.log('Verified '+target+' web release '+sha+(prod?' with new homepage':' behind Cloudflare Access'))

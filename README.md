@@ -2,6 +2,17 @@
 
 A collaborative public notebook. The initial collection covers multiple sclerosis. Each space groups questions, findings and their follow-ups. Signed-in contributors can use a prepared research prompt, paste a response, check the references, and share their own contribution. An opening question can stand on its own.
 
+## MCP request limits
+
+All signed-in accounts can authorize MCP. Connected clients, renewed tokens and spaces share one allowance per account for each operation. Each authorized tool call counts, including failed attempts. Discovery, login and token refresh do not use tool quotas.
+
+| Operation | Per second | Per hour | Per day |
+| --- | ---: | ---: | ---: |
+| Read questions, branches and prompts | 5 | 300 | 1,500 |
+| Save drafts or publish questions and findings | 2 | 30 | 100 |
+
+Limits use fixed UTC windows. A blocked request returns HTTP 429 with `Retry-After` in seconds and consumes no further allowance. The existing limit of 12 published posts per rolling hour applies across the web and MCP. Apply migration 0013 before updating the MCP Worker.
+
 ## Plain English
 
 **Include Plain English** starts checked for each new draft. Uncheck it to omit the explanation from the assistant prompt and publication. Rechecking restores your draft text. All sections are optional, with a 500-character limit each. The reading view keeps the original result or limitations wherever their plain-language equivalents are missing. Both views share sources and follow-up questions.

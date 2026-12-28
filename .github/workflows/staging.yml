@@ -24,11 +24,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node tests/space-browser.mjs
+      - run: node tests/mcp-oauth.mjs
       - run: node tests/mcp-oauth.mjs --workerd --browser
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true' && !inputs.promote_web && github.event.before != 'a8b810793e692ffcb89b69c9d1a04c5d31598a96'
+    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true' && !inputs.promote_web && github.event.before != 'a78cc0f1ddb12f707e618bbba82ee53288b10d53'
     environment: staging
     runs-on: ubuntu-latest
     steps:
@@ -56,7 +57,7 @@ jobs:
 
   release_staging:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.promote_web) || (github.event_name == 'push' && github.event.before == 'a8b810793e692ffcb89b69c9d1a04c5d31598a96' && github.run_attempt == 1))
+    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.promote_web) || (github.event_name == 'push' && github.event.before == 'a78cc0f1ddb12f707e618bbba82ee53288b10d53' && github.run_attempt == 1))
     environment: staging
     runs-on: ubuntu-latest
     env:
@@ -82,7 +83,7 @@ jobs:
 
   release_production:
     needs: release_staging
-    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.promote_web) || (github.event_name == 'push' && github.event.before == 'a8b810793e692ffcb89b69c9d1a04c5d31598a96' && github.run_attempt == 1))
+    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.promote_web) || (github.event_name == 'push' && github.event.before == 'a78cc0f1ddb12f707e618bbba82ee53288b10d53' && github.run_attempt == 1))
     environment: production
     concurrency: researchfold-production
     runs-on: ubuntu-latest

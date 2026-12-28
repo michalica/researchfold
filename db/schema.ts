@@ -86,3 +86,13 @@ export const mcpOAuth = sqliteTable('mcp_oauth',{
  expires:integer('expires').notNull(),
  version:text('version').notNull()
 },t=>[index('mcp_oauth_expiry').on(t.expires)])
+
+// One row per account and MCP operation type, reused across UTC windows.
+export const mcpUsage = sqliteTable('mcp_usage',{
+ account:text('account').notNull(),
+ operation:text('operation').notNull(),
+ second:integer('second').notNull(),
+ secondCount:integer('second_count').notNull(),
+ hourCount:integer('hour_count').notNull(),
+ dayCount:integer('day_count').notNull()
+},t=>[primaryKey({columns:[t.account,t.operation]})])

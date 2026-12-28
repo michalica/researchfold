@@ -3,6 +3,7 @@ import {useState} from 'react'
 import {ArrowUpRight,Download,GitBranch,GitFork,MessagesSquare} from 'lucide-react'
 import {type Note,replies,relationHelp} from '@/lib/model'
 import {plans,sizes} from '@/lib/workload'
+import {mcpLimits} from '@/lib/mcp-limits.mjs'
 import {resource,appName} from '@/lib/mcp-endpoints.mjs'
 import {accessGuidance,copyText} from '@/lib/research'
 import {usePractice} from './practice'
@@ -125,6 +126,11 @@ export function McpSetup(){
     <li>Sign in if prompted. If you use an email link, keep the connection tab open and return to it after signing in. Check the callback address and permissions, then choose <b>Allow access</b> to return to your assistant.</li>
    </ol>
    <p><b>Writing is on by default.</b> Your assistant can save drafts and publish immediately under your account. Uncheck “Also allow writing” for read-only access. Reading covers all spaces.</p>
+   <details><summary>Account limits for connected apps</summary>
+    <p>All your connected apps share these limits across spaces. Each row has separate limits per second, hour and day.</p>
+    <ul>{Object.entries(mcpLimits).map(([key,limit])=><li key={key}><b>{key==='read'?'Reads':'Writes'}</b> · {limit.second} per second, {limit.hour} per hour, {limit.day.toLocaleString('en-US')} per day</li>)}</ul>
+    <p>Reads include looking up questions, findings and prompts. Writes include saving drafts and publishing. The separate limit of 12 published posts in a rolling hour still applies. Daily limits reset at midnight UTC.</p>
+   </details>
    <p>Try asking “What should I research next? Show me three questions without publishing anything.”</p>
    <a className="textbtn" href="/connections">Manage connected apps</a>
   </>}

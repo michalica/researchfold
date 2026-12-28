@@ -1,6 +1,7 @@
 import {OAuthResourceServer,insufficientScope} from '@cloudflare/workers-oauth-provider'
 import {auth,issuer,resource,site,read,write,scopes,environment} from './provider.mjs'
 import {appName} from '../lib/mcp-endpoints.mjs'
+import {reserveCall} from './usage.mjs'
 import {mcpResponse} from '../lib/mcp'
 
 const headers={'Cache-Control':'private, no-store'}
@@ -20,8 +21,18 @@ const server=new OAuthResourceServer({
   if(raw.length>55000)return new Response(null,{status:413})
   let msg
   try{msg=JSON.parse(raw)}catch{return Response.json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},{status:400,headers})}
-  if(msg?.method==='tools/call'&&!readable.has(msg.params?.name)&&!ctx.auth.scope.includes(write))
-   return insufficientScope(ctx.auth,scopes)
+  if(msg?.method==='tools/call'){
+   const operation=readable.has(msg.params?.name)?'read':'write'
+   if(operation==='write'&&!ctx.auth.scope.includes(write))return insufficientScope(ctx.auth,[read,write])
+   const blocked=await reserveCall(env.DB,uid,operation)
+   if(blocked){
+    const {window,retryAfter}=blocked
+    const id=['string','number'].includes(typeof msg.id)?msg.id:null
+    const message='Account '+operation+' limit reached for this '+window+'. Retry in '+retryAfter+' seconds.'
+    return Response.json({jsonrpc:'2.0',id,error:{code:-32029,message,data:{operation,window,retryAfter}}},
+     {status:429,headers:{...headers,'Retry-After':String(retryAfter)}})
+   }
+  }
   const result=await mcpResponse({db:env.DB,who:{uid,admin:false},origin:site},msg)
   if(msg?.method!=='tools/list'||result.status!==200)return result
   const body=await result.json()

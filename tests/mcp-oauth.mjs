@@ -4,6 +4,8 @@ import {strict as assert} from "node:assert";
 import {mkdirSync,readdirSync,readFileSync} from "node:fs";
 import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
+import {reserveCall} from '../mcp/usage.mjs'
+import {mcpLimits} from '../lib/mcp-limits.mjs'
 import {storage} from '../mcp/storage.mjs'
 const production=process.argv.includes('--production')
 const site=production?'https://researchfold.com':'https://staging.researchfold.com'
@@ -29,6 +31,33 @@ let db={prepare(sql){
  let args=[]
  return {bind(...values){args=values;return this},first(){return statement.get(...args)},run(){return {meta:statement.run(...args)}},all(){return {results:statement.all(...args)}}}
 },async batch(queries){return queries.map(q=>q.run())}}
+if(!live){
+ let clock=86400
+ base.function('unixepoch',()=>clock)
+ for(const op of ['read','write']){
+  const cap=mcpLimits[op]
+  const uid='fixture:'+op
+  const take=()=>reserveCall(db,uid,op)
+  clock=86400
+  const simultaneous=await Promise.all(Array.from({length:cap.second+2},take))
+  assert.equal(simultaneous.filter(v=>!v).length,cap.second)
+  assert.deepEqual(simultaneous.at(-1),{window:'second',retryAfter:1})
+  assert.equal(await reserveCall(db,uid,op==='read'?'write':'read'),null)
+  assert.equal(await reserveCall(db,uid+'2',op),null)
+  for(let i=cap.second;i<cap.day;i++){
+   clock=86400+Math.floor(i/cap.hour)*3600+(i%cap.hour)
+   assert.equal(await take(),null)
+   if((i+1)%cap.hour===0&&i+1<cap.day){
+    assert.deepEqual(await take(),{window:'hour',retryAfter:3600-clock%3600})
+   }
+  }
+  assert.deepEqual(await take(),{window:'day',retryAfter:172800-clock})
+  clock=172800
+  assert.equal(await take(),null)
+ }
+ clock=Math.floor(Date.now()/1000)
+ console.log('Per-account read and write limits passed across second, hour and day boundaries')
+}
 let mf,worker
 if(live){
  const {Miniflare}=await import('miniflare')
@@ -129,6 +158,24 @@ for(const write of [false,true]){
  assert.equal(count.n,Number(write))
  const refresh=post({client_id,grant_type:'refresh_token',refresh_token:token.refresh_token,resource})
  const next=await json(meta.token_endpoint,refresh)
+ if(write){
+  const uid='google:test-user'
+  const setCap=async(op,cap)=>db.prepare("UPDATE mcp_usage SET second=unixepoch(),day_count=? WHERE account=? AND operation=?").bind(cap,uid,op).run()
+  await setCap('write',mcpLimits.write.day)
+  for(const name of ['publish_research','prepare_draft','publish_question']){
+   const limited=await send(resource,rpc(next.access_token,'tools/call',{name,arguments:{}}))
+   assert.equal(limited.status,429)
+   const details=(await limited.json()).error.data
+   assert.equal(details.operation,'write')
+   assert.equal(details.window,'day')
+   assert.equal(Number(limited.headers.get('Retry-After')),details.retryAfter)
+  }
+  const lookup=rpc(next.access_token,'tools/call',{name:'list_questions',arguments:{space:'ms'}})
+  assert.equal((await send(resource,lookup)).status,200)
+  await setCap('read',mcpLimits.read.day)
+  assert.equal((await send(resource,lookup)).status,429)
+  await db.prepare('DELETE FROM mcp_usage WHERE account=?').bind(uid).run()
+ }
  const connections=site+'/connections'
  const html=await (await send(connections,{headers})).text()
  assert.ok(html.includes(write?'Read and write':'Read only'))
