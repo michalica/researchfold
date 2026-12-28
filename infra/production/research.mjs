@@ -51,20 +51,19 @@ export async function promote(source,target){
 
 // For live environments only copy missing published agent work and its ancestry.
 // Never replace existing rows or propagate deletions from either environment.
-export async function syncMcp(source,target,apply=false){
+export async function syncMcp(source,target,expected=null){
  const from=await read(source),to=await read(target)
  const byId=rows=>new Map(rows.map(r=>[r.id,r]))
  const existing=byId(to.findings),available=byId(from.findings)
  const spaces=byId(from.spaces),liveSpaces=byId(to.spaces)
  const missing=from.findings.filter(r=>!existing.has(r.id))
  const agents=missing.filter(r=>r.via_mcp===1&&r.status==='published'&&spaces.get(r.space)?.archived===0)
- const rows=new Map(),dependencies=new Map(),needed=new Map()
+ const rows=new Map(),needed=new Map()
  function include(id,space){
   const row=available.get(id)
   assert(row&&row.space===space&&row.status==='published','Missing or withdrawn dependency')
   if(existing.has(id)){
    assert(same(existing.get(id),row),'Dependency differs in production')
-   dependencies.set(id,row)
    return
   }
   if(rows.has(id))return
@@ -87,7 +86,8 @@ export async function syncMcp(source,target,apply=false){
   questions:selected.filter(r=>['Question','Open question'].includes(r.kind)).length,
   syntheses:selected.filter(r=>r.kind==='Synthesis').length,
   emailOwned:selected.filter(r=>r.author_id.startsWith('email:')).length}
- if(!apply||!rows.size)return stats
+ if(!expected||!rows.size)return stats
+ assert(same(stats,expected),'Transfer scope changed since inspection')
  assert(!stats.reports,'Pending moderation')
  assert(same(from,await read(source))&&same(to,await read(target)),'Data changed during preflight')
  for(const [table,list] of [['spaces',[...needed.values()]],['findings',selected]]){

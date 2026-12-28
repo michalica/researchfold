@@ -36,4 +36,10 @@ async function database(target){
 }
 const stage=await database('staging'),prod=await database('production')
 assert(stage.id!==prod.id)
-console.log('Research summary',JSON.stringify(await syncMcp(stage.query,prod.query,mode==='copy')))
+const expected={staging:20,production:19,missing:1,agent:1,dependencies:0,newSpaces:0,reports:0,questions:0,syntheses:0,emailOwned:0}
+console.log('Research summary',JSON.stringify(await syncMcp(stage.query,prod.query,mode==='copy'?expected:null)))
+if(mode==='copy'){
+ const after=await syncMcp(stage.query,prod.query)
+ assert.equal(after.agent,0)
+ console.log('Verified no missing published MCP records')
+}
