@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
-const issuer='https://mcp-staging.researchfold.com',resource=issuer+'/mcp'
+const production=process.env.RF_TARGET==='production'
+const site=production?'https://researchfold.com':'https://staging.researchfold.com'
+const issuer=production?'https://mcp.researchfold.com':'https://mcp-staging.researchfold.com',resource=issuer+'/mcp'
 const get=(path,init={})=>fetch(issuer+path,{redirect:'manual',signal:AbortSignal.timeout(8000),...init})
 for(let attempt=0;;attempt++){
  try{
@@ -8,7 +10,7 @@ for(let attempt=0;;attempt++){
   assert.equal(res.status,200)
   const meta=await res.json()
   assert.equal(meta.issuer,issuer)
-  assert.equal(meta.authorization_endpoint,'https://staging.researchfold.com/oauth/authorize')
+  assert.equal(meta.authorization_endpoint,site+'/oauth/authorize')
   assert.equal(meta.token_endpoint,issuer+'/oauth/token')
   assert.equal(meta.registration_endpoint,issuer+'/oauth/register')
   assert(meta.code_challenge_methods_supported.includes('S256'))

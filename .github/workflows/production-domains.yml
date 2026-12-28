@@ -1,0 +1,26 @@
+name: Production domains
+on:
+  push:
+    branches: [staging]
+    paths: ['.github/workflows/production-domains.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: researchfold-production
+jobs:
+  domains:
+    if: github.ref == 'refs/heads/staging'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/production-domains.mjs ${{ github.event_name == 'push' && github.event.before == '93552b2ebc475cd1fbb8009b758ee0592f67b541' && github.run_attempt == 1 && 'attach' || 'check' }}
+        env:
+          RF_TARGET: production
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
