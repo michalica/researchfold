@@ -52,5 +52,11 @@ await check('delivery',async()=>{
 })
 await check('dns',async()=>{
  const dns=async p=>p.catch(e=>{if(['ENODATA','ENOTFOUND'].includes(e.code))return [];throw e})
- return {spf:(await dns(resolveTxt(sender))).some(r=>r.join('').startsWith('v=spf1')),mx:(await dns(resolveMx(sender))).length}
+ const result={}
+ for(const domain of [sender,'researchfold.com']){
+  const bounce='cf-bounce.'+domain
+  result[domain]={spf:(await dns(resolveTxt(bounce))).some(r=>r.join('').startsWith('v=spf1')),
+   mx:(await dns(resolveMx(bounce))).length,dkim:(await dns(resolveTxt('cf-bounce._domainkey.'+domain))).length}
+ }
+ return result
 })

@@ -2,7 +2,7 @@ name: Staging mail diagnostics
 on:
   push:
     branches: [staging]
-    paths: ['.github/workflows/staging-mail-check.yml']
+    paths: ['.github/workflows/staging-mail-check.yml', 'scripts/staging-mail-check.mjs']
   workflow_dispatch:
 permissions:
   contents: read
