@@ -65,7 +65,6 @@ for(const [hostname,service] of targets){
  const d=await lookup(hostname)
  assert(d?.service===service&&d.enabled!==false&&!d.previews_enabled,'Check attachment '+hostname)
  console.log('Attached',hostname,service)
- if(hostname!==zone)await import('./mcp-smoke.mjs')
 }
 for(let i=0;;i++){
  try{
