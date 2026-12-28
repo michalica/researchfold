@@ -1,0 +1,50 @@
+name: Private production setup
+on:
+  push:
+    branches: [staging]
+    paths: ['.github/workflows/production.yml', 'infra/production/**', 'scripts/production.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: researchfold-production
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: node tests/mcp-oauth.mjs --workerd --production
+      - run: RF_TARGET=production npm run build
+      - run: node scripts/production.mjs
+  bootstrap:
+    needs: verify
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'push' && github.event.before == 'ab954b75589a564b6e8303f611a4e8234dfdf4ec' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: terraform -chdir=infra/production fmt -check
+      - run: npm ci
+      - run: node infra/production/bootstrap.mjs create
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: RF_TARGET=production npm run build
+        env:
+          RF_GOOGLE_CLIENT_ID: ${{ vars.RF_GOOGLE_CLIENT_ID }}
+      - run: node scripts/production.mjs bootstrap
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

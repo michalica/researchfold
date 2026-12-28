@@ -4,14 +4,18 @@ import {mkdirSync,readdirSync,readFileSync} from "node:fs";
 import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {storage} from '../mcp/storage.mjs'
+const production=process.argv.includes('--production')
+const site=production?'https://researchfold.com':'https://staging.researchfold.com'
+const issuer=production?'https://mcp.researchfold.com':'https://mcp-staging.researchfold.com'
+const resource=issuer+'/mcp'
 const live=process.argv.includes('--workerd')
 const outfile='.sites-runtime/oauth-test.mjs'
 mkdirSync('.sites-runtime',{recursive:true})
-await build({stdin:{contents:`
+await build({define:{__RF_PRODUCTION__:JSON.stringify(production)},stdin:{contents:`
  import server from './mcp/index.mjs'
  import {consent} from './mcp/consent.mjs'
  export default {fetch(req,env,ctx){
-  return new URL(req.url).hostname==='staging.researchfold.com'?consent(req,env.DB):server.fetch(req,env,ctx)
+  return new URL(req.url).origin==='${site}'?consent(req,env.DB):server.fetch(req,env,ctx)
  }}`,resolveDir:process.cwd()},bundle:true,format:'esm',platform:'node',outfile,
  external:live?['cloudflare:workers']:[],plugins:live?[]:[{name:'workers',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'workers',namespace:'stub'}))
@@ -36,7 +40,6 @@ if(live){
  }
 }else worker=(await import('../'+outfile)).default
 try{
-const site='https://staging.researchfold.com',issuer='https://mcp-staging.researchfold.com',resource=issuer+'/mcp'
 const send=(url,init={})=>live?mf.dispatchFetch(url,{...init,redirect:'manual'}):worker.fetch(new Request(url,init),{DB:db},{waitUntil:p=>p.catch(console.error)})
 const json=async(url,init,status=200)=>{
  const res=await send(url,init)

@@ -1,12 +1,13 @@
 import {OAuthResourceServer,insufficientScope} from '@cloudflare/workers-oauth-provider'
 import {auth,issuer,resource,site,read,write,scopes,environment} from './provider.mjs'
+import {appName} from '../lib/mcp-endpoints.mjs'
 import {mcpResponse} from '../lib/mcp'
 
 const headers={'Cache-Control':'private, no-store'}
 const readable=new Set(['list_questions','read_branch','research_prompt'])
 const metadata='/.well-known/oauth-protected-resource'
 const server=new OAuthResourceServer({
- resourceMetadata:{resource,authorization_servers:[issuer],resource_name:'Researchfold staging'},
+ resourceMetadata:{resource,authorization_servers:[issuer],resource_name:appName},
  requiredScopes:[read],
  validateToken:env=>(audience,token)=>auth.validateToken(audience,token,environment(env.DB)),
  handler:{async fetch(req,env,ctx){

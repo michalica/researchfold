@@ -1,4 +1,5 @@
 import {auth,site,read,write,scopes,environment} from './provider.mjs'
+import {appName} from '../lib/mcp-endpoints.mjs'
 import {sessionIdentity} from '../lib/web-login'
 import {draftScope} from '../lib/repository'
 
@@ -13,7 +14,7 @@ function page(title,body,headers=new Headers(),status=200){
  headers.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Researchfold</title>
  <style>body{margin:0;color:#113e37;background:#edf7f4;font:16px/1.55 system-ui}main{max-width:29rem;margin:8vh auto;background:white;border-radius:20px;padding:clamp(20px,5vw,40px);overflow-wrap:anywhere}h1{line-height:1.15;letter-spacing:-.04em}a{color:#006f5e}label,section{display:block;padding:16px;background:#eff7f5;border-radius:12px;margin:18px 0}button,.action{display:inline-block;border:0;padding:12px 19px;font:inherit;border-radius:10px;background:#006f5e;color:white;cursor:pointer;text-decoration:none}button+button{background:white;color:#18423c}small{display:block;margin:10px 0;color:#4d6661}input{accent-color:#006f5e}</style>
- <main><strong>Researchfold · Staging</strong><h1>${title}</h1>${body}</main></html>`,{headers,status})
+ <main><strong>${appName}</strong><h1>${title}</h1>${body}</main></html>`,{headers,status})
 }
 const invalid=()=>page('Connection expired','Start the connection again from your MCP client.',new Headers(),400)
 export async function consent(req,db){
@@ -51,7 +52,7 @@ export async function consent(req,db){
    if(request.codeChallengeMethod!=='S256'||!request.codeChallenge||request.scope.some(s=>!scopes.includes(s)))return invalid()
    const details=await oauth.describeConsent(request)
    const {handle,headers}=await oauth.beginConsent(request)
-   return page('Connect an app?',`<p><b>${esc(details.clientName)}</b> wants access to your Researchfold staging account. This name was supplied by the app.</p>
+   return page('Connect an app?',`<p><b>${esc(details.clientName)}</b> wants access to your ${appName} account. This name was supplied by the app.</p>
     <p>Access will go to <b>${esc(details.redirectHost)}</b>.</p><small>${esc(details.redirectUri)}</small>
     ${details.redirectIsLoopback?'<p>Only proceed if you started this connection on this computer.</p>':''}
     <form method="post" action="/oauth/authorize">${account}<input type="hidden" name="handle" value="${esc(handle)}">

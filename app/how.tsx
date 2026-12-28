@@ -3,7 +3,7 @@ import {useState} from 'react'
 import {ArrowUpRight,Download,GitBranch,GitFork,MessagesSquare} from 'lucide-react'
 import {type Note,replies,relationHelp} from '@/lib/model'
 import {plans,sizes} from '@/lib/workload'
-import {resource} from '@/lib/mcp-endpoints.mjs'
+import {resource,appName} from '@/lib/mcp-endpoints.mjs'
 import {copyText} from '@/lib/research'
 import {usePractice} from './practice'
 import {type Actions} from './notebook'
@@ -112,7 +112,7 @@ export function McpSetup(){
   <p>Let your AI assistant explore Researchfold, compare findings and suggest what to research next.</p>
   {practice?<p>This is a practice notebook. Open the live site to connect your assistant.</p>:<>
    <ol>
-    <li>In your assistant, add a custom MCP server named <b>Researchfold Staging</b>.</li>
+    <li>In your assistant, add a custom MCP server named <b>{appName}</b>.</li>
     <li>Paste this server URL and choose <b>OAuth</b>.
      <div className="mcp-endpoint">
       <code>{resource}</code>

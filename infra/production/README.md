@@ -1,0 +1,9 @@
+# Private production setup
+
+The Cloudflare website and MCP Workers are isolated from staging. Their intended origins are https://researchfold.com and https://mcp.researchfold.com. Keep DNS and the live Sites service unchanged during preparation. The production build uses RF_TARGET=production and RF_PRODUCTION_D1_ID. RF_GOOGLE_CLIENT_ID is the public client ID for a Google web client with the production JavaScript origin. An empty value disables Google login. Login mail uses the configured sender on send.researchfold.com and a production-only LOGIN_PEPPER.
+
+Run `RF_TARGET=production npm run build` then `node scripts/production.mjs` to validate production bundles and dry-run Wrangler. Run `node tests/mcp-oauth.mjs --workerd --production` for isolated OAuth checks.
+
+The bootstrap job is create-only. It uses Terraform for one D1 database with deletion protection, applies migrations and installs two Workers without routes, workers.dev or previews. It refuses to overwrite an existing deployment. Never commit state or upload Terraform plans to CI logs. After an ephemeral runner exits, recover state from a clean checkout with `node infra/production/bootstrap.mjs recover` and CLOUDFLARE_API_TOKEN in the environment. This imports the database and requires a no-op plan. Retain the recovered state securely.
+
+Before routing traffic, decide which data to retain, back up the source, rehearse a restore and reconcile contributors. Keep sessions, private drafts and grants isolated. The first website read initializes the starter records. Test real logins, outgoing mail and MCP with private access before any public release. Review moderation, the draft legal notice, contact and licensing. A separate cutover requires approval. Preserve the existing site and its DNS values for rollback and account for writes made after any switch.
