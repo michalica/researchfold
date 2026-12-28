@@ -5,6 +5,10 @@ on:
     paths: ['.github/workflows/production.yml', 'infra/production/**', 'scripts/production.mjs']
   workflow_dispatch:
     inputs:
+      google_only:
+        description: Enable Google login on the private production website without copying data
+        type: boolean
+        default: false
       refresh_private:
         description: Refresh unrouted Workers and copy compatible staging research into unused production
         type: boolean
@@ -34,7 +38,7 @@ jobs:
       - run: node scripts/production.mjs
   bootstrap:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.create_empty_environment && !inputs.refresh_private
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.create_empty_environment && !inputs.refresh_private && !inputs.google_only
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -60,7 +64,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   refresh:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.refresh_private && !inputs.create_empty_environment
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && !inputs.create_empty_environment && inputs.refresh_private != inputs.google_only
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -77,9 +81,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: RF_TARGET=production npm run build
-      - run: node scripts/production.mjs refresh
+      - run: node scripts/production.mjs ${{ inputs.google_only && 'google' || 'refresh' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - run: node infra/production/private.mjs copy
+      - if: inputs.refresh_private && !inputs.google_only
+        run: node infra/production/private.mjs copy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

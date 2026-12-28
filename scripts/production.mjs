@@ -7,7 +7,7 @@ import {randomBytes} from 'node:crypto'
 
 // This command never attaches a route, changes DNS or imports user data.
 const action=process.argv[2]||'check'
-assert(['check','bootstrap','refresh'].includes(action))
+assert(['check','bootstrap','refresh','google'].includes(action))
 const bootstrap=action==='bootstrap'
 const name='researchfold-production',mcp='researchfold-mcp-production'
 const account=process.env.CLOUDFLARE_ACCOUNT_ID
@@ -33,6 +33,10 @@ const [db]=web.d1_databases
 assert.equal(db.database_name,name)
 assert.equal(db.binding,'DB')
 assert(!web.vars.GOOGLE_CLIENT_ID||/^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(web.vars.GOOGLE_CLIENT_ID))
+const googleOnly=action==='google'
+const client=web.vars.GOOGLE_CLIENT_ID
+if(client)assert(!client.startsWith('747567815415-'),'Use a dedicated Google Cloud production project')
+if(googleOnly)assert(client&&client===process.env.RF_GOOGLE_CLIENT_ID,'Missing production Google client')
 const workerConfig=join(runtime,'mcp-production.json')
 const agent={name:mcp,main:'../mcp/index.mjs',compatibility_date:'2026-05-01',compatibility_flags:['nodejs_compat'],
  workers_dev:false,preview_urls:false,minify:true,define:{__RF_PRODUCTION__:'true'},d1_databases:[{...db,migrations_dir:'../drizzle'}],
@@ -89,6 +93,7 @@ if(action!=='check'){
  assert.deepEqual(rows.map(row=>row.name),readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())
  console.log('Verified '+rows.length+' production migrations')
  for(const [service,path] of [[name,config],[mcp,workerConfig]]){
+  if(googleOnly&&service!==name)continue
   wrangler('deploy','--config',path)
   const base='workers/scripts/'+service
   const sub=await api(base+'/subdomain')
@@ -96,6 +101,7 @@ if(action!=='check'){
   if(bootstrap&&service===name)await api(base+'/secrets',{name:'LOGIN_PEPPER',type:'secret_text',text:randomBytes(32).toString('hex')})
   const {bindings}=await api(base+'/settings')
   assert(bindings.some(b=>b.type==='d1'&&b.name==='DB'&&b.id===id))
+  if(service===name&&client)assert(bindings.some(b=>b.name==='GOOGLE_CLIENT_ID'&&b.text===client),'Google client binding mismatch')
   if(service===name)assert(bindings.some(b=>b.name==='LOGIN_PEPPER')&&bindings.some(b=>b.name==='EMAIL'))
   const domains=await api('workers/domains?service='+service)
   assert(!domains.some(d=>d.service===service))
