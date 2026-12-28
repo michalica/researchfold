@@ -158,9 +158,7 @@ footer .brand{font-size:1.15rem}footer .brand img{width:28px;height:28px}footer 
 .chain p{margin-bottom:17px}
 .tree,.tree ul{list-style:none;padding:0;margin:0}
 .tree{margin:0 -8px 20px}
-.tree ul:not(.flat){margin:0 0 0 22px;padding-left:9px;border-left:1px solid #b1cfc7}
 .treeitem{display:flex;gap:8px;width:100%;text-align:left;padding:9px 6px;border-radius:8px}
-.treeitem .node{width:27px;height:27px;flex-shrink:0;margin-top:3px}
 .treeitem span span{font-size:.954rem;font-weight:500;line-height:1.4}
 .treeitem.selected,.treeitem:hover{background:#edf7f4}
 .treeitem.selected span span{font-weight:700}
@@ -532,9 +530,9 @@ dialog.review{width:608px}
 /* Shared question and report controls */
 .prompt-tools .copy-prompt{padding:7px 12px;min-height:36px;font-size:.9rem;gap:6px;border-radius:8px}
 .prompt-tools{padding-block:8px}
-.question-actions,.task-filters,.depth,.response-head,.response-foot,.full-report summary,.picker summary{display:flex;align-items:center;gap:10px}
-.question-actions,.response-foot,.full-report summary,.picker summary{justify-content:space-between}
-.question-actions,.response-head,.response-foot{flex-wrap:wrap}
+.question-actions,.task-filters,.depth,.full-report summary,.picker summary{display:flex;align-items:center;gap:10px}
+.question-actions,.full-report summary,.picker summary{justify-content:space-between}
+.question-actions{flex-wrap:wrap}
 .question-actions{margin-top:19px}
 .task-filters,.depth{background:var(--faint);border-radius:11px;padding:4px;gap:3px}
 .task-filters button,.depth button{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--sub);padding:7px 13px;border-radius:8px;border:1px solid transparent;font-size:.91rem;line-height:1.3;font-weight:550;min-height:37px}
@@ -545,7 +543,7 @@ dialog.review{width:608px}
 .depth{margin:12px 0}
 .depth button{flex:1;min-height:43px}
 .depth-help{display:block;margin-bottom:16px}
-.linked-to,.response,.agent-example{overflow-wrap:anywhere}
+.linked-to,.agent-example{overflow-wrap:anywhere}
 .full-report,.picker{margin:18px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .full-report summary,.picker summary{cursor:pointer;padding:14px 16px;color:var(--green);font-weight:600;list-style:none;background:var(--faint)}
 .full-report summary::-webkit-details-marker,.picker summary::-webkit-details-marker{display:none}
@@ -557,13 +555,6 @@ dialog.review{width:608px}
 .picker label.check input{min-width:17px}
 .comparisons{margin-top:29px}
 .comparisons small{display:block}
-.response{border-bottom:1px solid var(--line);padding:23px 0}
-.response-head{margin-bottom:9px}
-.response>button{font-size:1.14rem;line-height:1.36;letter-spacing:-.02em;color:var(--ink);font-weight:600}
-.response>button:hover{text-decoration:underline}
-.article .response p{color:var(--sub);margin:9px 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.response-foot{margin-top:10px;gap:7px}
-.response-foot button{font-size:.9rem}
 .google-login{margin:22px auto 10px;display:flex;justify-content:center;min-height:40px;max-width:400px}
 .actions .bare.full{width:100%;color:var(--sub)}
 .more-sign-in{border-bottom:1px solid var(--line);margin-bottom:16px}
@@ -580,7 +571,6 @@ dialog.review{width:608px}
  .questions-intro{margin-top:5px}
  .article .full-report p{padding:13px}
  .prompt-tools .copy-prompt{font-size:.875rem;min-width:auto;padding:6px 9px}
- .response-head{gap:7px}
 }
 /* Work estimates and optional AI settings */
 .work-size{display:inline-grid;place-items:center;vertical-align:middle;flex:none;color:var(--deep);background:var(--mint);border-radius:5px;height:22px;min-width:22px;padding-inline:5px;font:700 .77rem/1 DM,sans-serif;letter-spacing:.015em}
@@ -796,26 +786,37 @@ dialog.review{width:608px}
 .article .entry-role+h1{margin-top:7px}
 .article .comparisons h2{font-size:1.32rem;letter-spacing:-.03em}
 .article .questionbox{margin-top:26px;scroll-margin-top:95px}
-.tree ul:not(.flat){margin-left:7px;padding-left:6px}
 .treeitem.tree-question b{color:var(--green)}
 .treeitem.tree-question span span{font-size:.9rem;color:var(--sub)}
 .article .questionbox .actions{margin-top:14px}
-.article .comparisons .response{padding:18px 0}
-.article .comparisons .response>button{text-align:left}
-.chain .tree{margin-top:14px}
-.chain h3+.textbtn{margin-top:12px}
+.detail .article h1{font-family:Fra,Georgia,serif;font-weight:400;line-height:1.13;letter-spacing:-.036em;text-wrap:pretty;overflow-wrap:anywhere}
+.detail .care-note{background:#fff6e8;border:1px solid #f1e2c7;color:#654725;border-radius:10px}
+.detail .care-note strong{color:inherit}
+.detail .previous{color:var(--green);font-size:.92rem;overflow-wrap:anywhere}
+.article .citation{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.article .source-list .sources{margin:0;padding:0 16px;overflow-wrap:anywhere}
+.source-list .sources a:last-child{border:0}
+.source-list svg,.previous svg{flex-shrink:0}
+.article .questionbox{background:#eaf6f0;border:1px solid #cfe7dd;overflow-wrap:anywhere}
+.questionbox .actions{flex-wrap:wrap;gap:12px 20px}
+.article .answer-count{margin:10px 0;color:var(--sub);font-size:.94rem}
+.answer-card{display:block;width:100%;margin-top:14px;padding:20px 22px;text-align:left;background:white;border:1px solid #cddfd7;border-radius:15px;box-shadow:0 3px 8px #12413106;overflow-wrap:anywhere}
+.answer-card:hover{border-color:#509a88;box-shadow:0 5px 14px #1241310e}
+.answer-card strong{display:block;font-size:1.16rem;line-height:1.4;margin-bottom:12px;letter-spacing:-.016em}
+.answer-card .byline{flex-wrap:wrap;margin-bottom:12px}
+.answer-footer,.read-link{display:flex;align-items:center;gap:8px;font-size:.92rem}
+.answer-footer{justify-content:space-between;color:var(--sub);flex-wrap:wrap}
+.read-link{color:var(--green);font-weight:700}
+.answer-card:hover .read-link{text-decoration:underline}
+.chain .tree{margin:16px 0;list-style:none;padding:0}
+.chain .tree li{position:relative;padding-left:22px}
+.chain .tree li:before{content:'';position:absolute;left:2px;top:15px;width:10px;height:10px;border:2px solid #8eaaa0;border-radius:50%;background:white;z-index:1}
+.chain .tree li:has(.selected):before{background:var(--green);border-color:var(--green);box-shadow:0 0 0 4px var(--mint)}
+.chain .tree li:has(.tree-question):before{border-color:#d58e48}
+.chain .tree li:not(:last-child):after{content:'';position:absolute;top:21px;bottom:-20px;left:8px;width:1px;background:#ccddd6}
 .treeitem.selected b{color:var(--green)}
-.follow-up{display:flex;align-items:center;justify-content:space-between;gap:18px;background:var(--faint);border-left:3px solid #93ccbc;border-radius:0 10px 10px 0;padding:16px;margin-top:16px}
-.follow-up .eyebrow{margin-bottom:5px}
-.follow-title{font-weight:600;line-height:1.45;text-align:left;color:var(--ink)}
-.follow-title:hover{text-decoration:underline;text-underline-offset:3px}
-.follow-meta{font-size:.9rem;margin-top:6px;color:var(--sub)}
-.follow-up .btn{flex:none}
-.add-follow-up{margin-top:24px}
-@media(max-width:560px){
- .follow-up{align-items:flex-start;flex-direction:column;gap:12px}
-}
-
+.chain h3+.textbtn{margin-top:12px}
+@media(max-width:560px){.answer-card{padding:16px}.answer-card strong{font-size:1.08rem}}
 .reading-mode{display:inline-flex;max-width:100%;margin:24px 0 4px;gap:4px;padding:4px;border-radius:12px;background:var(--faint);border:1px solid var(--line)}
 .reading-mode button{border-radius:8px;min-height:42px;padding:8px clamp(8px,2vw,18px);font-size:.95rem;font-weight:600;line-height:1.3;color:var(--sub)}
 .reading-mode button[aria-pressed=true]{background:var(--deep);color:white}

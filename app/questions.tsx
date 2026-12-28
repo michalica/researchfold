@@ -45,7 +45,7 @@ export function QuestionForm({parent,member,space,subject,signIn,close,submit}:P
    try{store.removeItem(key)}catch{}
   }catch(e){setError((e as Error).message);setBusy(false)}
  }
- const heading=parent?'Add follow-up question':'Post a research question'
+ const heading=parent?'Ask follow-up question':'Post a research question'
  return <Modal onClose={()=>{if(!busy)close()}} label={heading} variant="contribute">
  <div className="eyebrow">{subject}</div>
  <h2>{heading}</h2>

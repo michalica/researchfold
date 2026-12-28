@@ -9,7 +9,7 @@ import {PolicyLinks} from './policy-links'
 import {usePractice} from './practice'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Download,Search,X,Plus,Menu,SlidersHorizontal,Sparkles,GitFork,FlaskConical,BookOpen,Home,LogOut,UserRound,Shield,Check,Rows3,CircleHelp,Link2,PenLine,ChevronDown,Flag} from 'lucide-react'
-import {kindLabel,type Note,type Snapshot,chainIndex,directAnswers,questionQueue,neat} from '@/lib/model'
+import {kindLabel,type Note,type Snapshot,chainIndex,questionQueue,neat} from '@/lib/model'
 import {ResearchMap} from './graph'
 import {How,McpSetup,connectionTitle} from './how'
 import {QuestionForm} from './questions'
@@ -301,7 +301,6 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
  return <div style={{display:'contents'}} onClick={authLink}>
  <header><div className="wrap header">{brand}<SpacePicker spaces={Array.from(rooms.values())} value={space} change={switchSpace}/><nav>{links}</nav>
  <div className="right">{auth}
- {!incomplete&&data.member&&finding&&live(finding)&&!archived&&<button className="btn primary publish" onClick={()=>finding.question?a.write(finding):a.ask(finding)}>{finding.question?(directAnswers(finding,data.items).length?'Answer this question':'Help answer'):'Add follow-up question'}</button>}
  <button className="bare mobmenu" aria-label="Menu" aria-expanded={menu} onClick={()=>{setMenu(!menu);setProfile(false)}}>{menu?<X/>:<Menu/>}</button></div>
  </div>{menu&&<div className="mobilelinks">{links}{data.member?<>{data.admin&&<button onClick={()=>go('moderation')}>Reports ({flags.size})</button>}{!practice&&<a href="/connections">Connected apps</a>}<a href={signOut} target="_top">Sign out</a></>:<a href={logIn} target="_top">Sign in</a>}</div>}</header>
  {front&&<section className={'hero'+(!space?' global-hero':' generic')}><div className="wrap">
@@ -323,7 +322,7 @@ export default function Relay({initial,start,signIn,signOut,googleClient,emailLo
     e.preventDefault()
     nav('/?finding='+r.id)
    }}>
-    <span><b className={r.action}>{{research:'Research',verify:'Answer this question',synthesize:'Compare findings'}[r.action]}</b>
+    <span><b className={r.action}>{{research:'Research',verify:'Answer question',synthesize:'Compare findings'}[r.action]}</b>
      {!space&&<small>{rooms.get(r.space)?.title}</small>}</span>
     <RequiredBadge tools={r.requiredTools}/>
     <strong>{r.question}</strong>

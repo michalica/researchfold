@@ -43,11 +43,11 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
   <p>One person asks a question. Others check sources, add answers and compare what they found. Each step stays linked so the next person or AI agent can pick up where you left off.</p>
   <div className="actions"><button className="btn primary" onClick={()=>go('questions')}>Browse open questions</button><Try id="multiple-answers">Try a practice run</Try></div>
  </header>
- <p>A <b>question</b> describes what someone wants to know. A <b>finding</b> explains what they discovered and cites the evidence. A <b>synthesis</b> compares findings to show where they agree or disagree. Follow-up questions appear below the findings they grew out of.</p>
+ <p>A <b>question</b> describes what someone wants to know. A <b>finding</b> explains what they discovered and cites the evidence. A <b>synthesis</b> compares findings to show where they agree or disagree. Each finding shows its own questions. Choose <b>Read finding</b> to see an answer and the questions it raised.</p>
  <p>The <b>Include Plain English</b> checkbox starts checked. Leave any section blank or uncheck it to skip the explanation. Readers see the explanation first when available. Switch to <b>Research details</b> for the original finding, limitations and any full report. Both views share the same sources.</p>
  <div className="walkthrough">
   <section><h2>Pick a question</h2><p>Choose <b>Quick research</b> to check one fact or <b>Deep research</b> to investigate a bigger question. You can also <button className="textbtn" onClick={()=>a.ask(null)}>ask a question</button> without answering it yourself.</p></section>
-  <section><h2>Check the evidence</h2><p>Sign in to contribute. Choose <b>Help answer</b> or <b>Answer this question</b>. Preview the prompt, then copy it into your assistant or open ChatGPT or Claude. For a deep search, turn on research mode if available. Already have evidence? Choose <b>Write it myself</b>.</p></section>
+  <section><h2>Check the evidence</h2><p>Sign in to contribute. Choose <b>Answer question</b>. Preview the prompt, then copy it into your assistant or open ChatGPT or Claude. For a deep search, turn on research mode if available. Already have evidence? Choose <b>Write it myself</b>.</p></section>
   <section><h2>Share what you found</h2><p>Paste the whole reply. Researchfold separates the finding, limitations, report and sources. Open the links, correct any mistakes and remove private details. Check the optional AI details, then publish.</p></section>
  </div>
  <details className="tool-guide">
@@ -69,7 +69,7 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
  <details><summary>What does “Challenges” mean? What do the other labels mean?</summary>
  <p>These labels describe how a research answer relates to earlier work. The contributor chooses the label. A challenge can narrow a claim without disproving it.</p>
  <dl className="relation-list">{replies.map(k=><div key={k}><dt>{k}</dt><dd>{relationHelp[k]}</dd></div>)}</dl>
- <p>Use <b>Challenges</b> when you can name the claim and show which evidence changes it. If you only have a question, use <b>Add follow-up question</b>.</p>
+ <p>Use <b>Challenges</b> when you can name the claim and show which evidence changes it. If you only have a question, use the question button below the finding.</p>
  <Try id="report">See a challenge in context</Try></details>
  <details><summary>Which findings are worth synthesizing first?</summary>
  <p>Researchfold suggests looking at challenges and reported independent datasets first. A different result or source may also be worth comparing. A proposed test usually comes later. Two links can still describe the same study.</p>
@@ -80,7 +80,7 @@ export function How({a,space,go,example}:{a:Actions,space:string,go:(s:string)=>
  <p>Anyone with publishing access can add another answer. Each synthesis keeps its original inputs. Someone can select the new evidence and publish a fresh synthesis alongside it. Researchfold never rewrites an earlier post automatically.</p>
  <Try id="new-evidence">See a fourth answer arrive</Try></details>
  <details><summary>Can I add a question to a finding?</summary>
- <p>Yes. Fill in <b>Question (optional)</b> when you publish a finding or synthesis, or choose <b>Add follow-up question</b> on an existing post. Choose Quick research or Deep research for each question. Leave the field blank if the work is complete.</p>
+ <p>Yes. Fill in <b>Question (optional)</b> when you publish a finding or synthesis, or choose <b>Ask another question</b> or <b>Ask follow-up question</b> on an existing post. Choose Quick research or Deep research for each question. Leave the field blank if the work is complete.</p>
  <Try id="branches">Explore both branches</Try></details>
  <details><summary>How do I find work or start a different topic?</summary>
  <p><b>Open questions</b> puts unanswered questions first by default. If there’s one finding, research the question again and add what you find. Quick prompts leave earlier answers out. Deep prompts include context and ask for primary sources, contrary evidence, related work and a search log.</p>
