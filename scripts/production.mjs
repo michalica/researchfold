@@ -5,9 +5,9 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 
-// Bootstrap only. This command never attaches a route, changes DNS or imports user data.
+// This command never attaches a route, changes DNS or imports user data.
 const action=process.argv[2]||'check'
-assert(['check','bootstrap'].includes(action))
+assert(['check','bootstrap','refresh'].includes(action))
 const bootstrap=action==='bootstrap'
 const name='researchfold-production',mcp='researchfold-mcp-production'
 const account=process.env.CLOUDFLARE_ACCOUNT_ID
@@ -56,18 +56,35 @@ wrangler('deploy','--dry-run','--config',config)
 wrangler('deploy','--dry-run','--config',workerConfig,'--outdir','../.sites-runtime/production-mcp-bundle')
 checkBundle(join(runtime,'production-mcp-bundle'))
 console.log('Production builds verified with isolated origins and no routes')
-if(bootstrap){
+if(action!=='check'){
  const id=process.env.RF_PRODUCTION_D1_ID
  assert(token&&/^[a-f0-9]{32}$/.test(account)&&id&&/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id))
  assert.equal(db.database_id,id)
  const info=await api('d1/database/'+id)
  assert(info.name===name&&info.uuid===id)
+ const query=async sql=>(await api('d1/database/'+id+'/query',{sql}))[0].results
+ if(bootstrap){
  const scripts=await api('workers/scripts')
  assert(!scripts.some(s=>[name,mcp].includes(s.id)),'Refusing to overwrite an existing Worker')
- const query=async sql=>(await api('d1/database/'+id+'/query',{sql}))[0].results
  const existing=await query("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'")
  assert.equal(existing.length,0,'Production database already has tables')
  wrangler('d1','migrations','apply','DB','--remote','--config',workerConfig)
+ }else{
+  assert(web.keep_vars)
+  for(const service of [name,mcp]){
+   const base='workers/scripts/'+service
+   const sub=await api(base+'/subdomain')
+   assert(sub.enabled===false&&sub.previews_enabled===false)
+   assert(!(await api('workers/domains?service='+service)).some(d=>d.service===service))
+   const {bindings}=await api(base+'/settings')
+   assert(bindings.some(b=>b.name==='DB'&&b.type==='d1'&&b.id===id))
+   if(service===name){
+    assert(bindings.some(b=>b.name==='LOGIN_PEPPER'&&b.type==='secret_text'))
+    const google=bindings.find(b=>b.name==='GOOGLE_CLIENT_ID')?.text
+    assert(!google||google===web.vars.GOOGLE_CLIENT_ID)
+   }
+  }
+ }
  const rows=await query('SELECT name FROM d1_migrations ORDER BY name')
  assert.deepEqual(rows.map(row=>row.name),readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())
  console.log('Verified '+rows.length+' production migrations')
@@ -76,7 +93,7 @@ if(bootstrap){
   const base='workers/scripts/'+service
   const sub=await api(base+'/subdomain')
   assert(sub.enabled===false&&sub.previews_enabled===false)
-  if(service===name)await api(base+'/secrets',{name:'LOGIN_PEPPER',type:'secret_text',text:randomBytes(32).toString('hex')})
+  if(bootstrap&&service===name)await api(base+'/secrets',{name:'LOGIN_PEPPER',type:'secret_text',text:randomBytes(32).toString('hex')})
   const {bindings}=await api(base+'/settings')
   assert(bindings.some(b=>b.type==='d1'&&b.name==='DB'&&b.id===id))
   if(service===name)assert(bindings.some(b=>b.name==='LOGIN_PEPPER')&&bindings.some(b=>b.name==='EMAIL'))
@@ -84,6 +101,6 @@ if(bootstrap){
   assert(!domains.some(d=>d.service===service))
   console.log(service+' verified without public hostnames or previews')
  }
- assert.equal((await query('SELECT count(*) AS total FROM findings'))[0].total,0)
- console.log('No findings imported. Google login configured: '+Boolean(web.vars.GOOGLE_CLIENT_ID))
+ if(bootstrap)assert.equal((await query('SELECT count(*) AS total FROM findings'))[0].total,0)
+ console.log('Google login configured: '+Boolean(web.vars.GOOGLE_CLIENT_ID))
 }

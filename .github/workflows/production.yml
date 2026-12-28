@@ -5,6 +5,10 @@ on:
     paths: ['.github/workflows/production.yml', 'infra/production/**', 'scripts/production.mjs']
   workflow_dispatch:
     inputs:
+      refresh_private:
+        description: Refresh unrouted Workers and copy compatible staging research into unused production
+        type: boolean
+        default: false
       create_empty_environment:
         description: Create an empty, unrouted production environment only if none exists
         type: boolean
@@ -23,13 +27,14 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      - run: node tests/promote.mjs
       - run: npm test
       - run: node tests/mcp-oauth.mjs --workerd --production
       - run: RF_TARGET=production npm run build
       - run: node scripts/production.mjs
   bootstrap:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.create_empty_environment
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.create_empty_environment && !inputs.refresh_private
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -51,5 +56,30 @@ jobs:
         env:
           RF_GOOGLE_CLIENT_ID: ${{ vars.RF_GOOGLE_CLIENT_ID }}
       - run: node scripts/production.mjs bootstrap
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  refresh:
+    needs: verify
+    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_private && !inputs.create_empty_environment) || (github.event_name == 'push' && github.event.before == '7ede9054c70413ce3df448d9871fb69a5944b7c6' && github.run_attempt == 1))
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RF_GOOGLE_CLIENT_ID: ${{ vars.RF_GOOGLE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node infra/production/private.mjs inspect
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: RF_TARGET=production npm run build
+      - run: node scripts/production.mjs refresh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: node infra/production/private.mjs copy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

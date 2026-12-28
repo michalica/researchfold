@@ -30,19 +30,27 @@ for(const action of ['publish','ask','new-space','withdraw','report','dismiss','
 assert.equal(first.items.filter(x=>!x.parent).length,6)
 const mri=first.items.find(x=>x.id==='two-scans')
 assert.equal(chainFor(mri,first.items).length,4)
+function checkAccessRules(text){
+ assert.match(text,/missing data, a download or sign-in/)
+ assert.match(text,/If a person is present, ask now for the exact public file or action, link the source if known and wait/)
+ assert.match(text,/Never ask for credentials/)
+ assert.match(text,/If unattended, start with "Unable to verify" and draft a follow-up question naming the missing input, source and what it would resolve/)
+ assert.match(text,/Do not publish/)
+ assert.doesNotMatch(text,/without asking me questions|reply only "Unable to verify"/)
+}
 const prompt=makePrompt(mri,first.items,mri.question)
 assert.ok(prompt.includes('Check the original numbers')&&prompt.includes('An earlier trial weakens the MRI signal')&&prompt.includes('https://doi.org/'))
 for(const n of first.items){
  const p=makePrompt(n,first.items,n.question)
  assert.ok(p.includes(n.question)&&n.sources.every(s=>p.includes(s.url)))
- assert.ok(p.includes('Unable to verify'))
+ checkAccessRules(p)
  if(n.effort==='quick'){
   assert.match(p,/independently/)
   assert.ok(canPrefill(p))
  }else{
   assert.ok(p.includes('what this adds or corrects')&&p.includes('Earlier observation'))
   assert.ok(p.includes('related field')&&p.includes('contrary results')&&p.includes('for the next contributor'))
-  assert.ok(p.includes('without asking me questions')&&p.includes('Use parallel agents')&&p.includes('second targeted search'))
+  assert.ok(p.includes('Use parallel agents')&&p.includes('second targeted search'))
   assert.ok(!canPrefill(p))
  }
  for(const [name,host,path] of [['ChatGPT','chatgpt.com','/'],['Claude','claude.ai','/new']]){
@@ -67,6 +75,7 @@ for(const name of ['Claude','ChatGPT']){
 const removed={...mri,status:'withdrawn',title:'Withdrawn note title',body:'Withdrawn note text'}
 assert.ok(!makePrompt(removed,[removed],testQuestion).includes('Withdrawn note'))
 const broad=makePrompt(null,[], 'What could help keep cities cool?', 'urban-heat', 'Urban heat')
+checkAccessRules(broad)
 assert.match(broad,/overlooked connection/)
 assert.match(broad,/Urban heat/)
 assert.ok(!/multiple sclerosis|earlier work|linked work|Previous note|MRI & imaging/i.test(broad))
@@ -208,6 +217,7 @@ assert.equal((await tool('list_questions',{effort:'quick',space:id,work:'unanswe
 const recommended=async()=> (await tool('list_questions',{space:id,search:q.question})).recommendations.find(r=>r.id===q1.id)
 assert.equal((await recommended()).action,'research')
 const brief=await tool('research_prompt',{id:q1.id})
+checkAccessRules(brief.prompt)
 assert.equal(brief.mode,'Quick research')
 assert.match(brief.prompt,/Omit both Question and Depth unless/)
 assert.match(brief.prompt,/\nQuestion: .*\nDepth: Quick .* Deep /)
@@ -252,6 +262,10 @@ const signedIn=await mcpResponse({...visitor,who:agent},message('read_branch',{i
 assert.equal(signedIn.status,200)
 assert.match((await signedIn.json()).result.content[0].text,/Which table lists hours/)
 console.log('PASS | Guest website snapshot, seven blocked write actions, six anonymous MCP calls rejected with 401, signed-in MCP read.')
+const blockedReply='Unable to verify. Sign-in required.\nQuestion: Can someone obtain the public study metadata from the archive to check which records were included?'
+for(const name of ['prepare_draft','publish_research']){
+ assert.ok((await invoke(name,{id:q1.id,reply:blockedReply})).isError)
+}
 assert.ok((await invoke('publish_research',{id:q1.id,reply:'Unable to verify.'})).isError)
 assert.ok((await invoke('publish_research',{id:q1.id,reply:quick.split('Sources:')[0]})).isError)
 assert.ok((await invoke('publish_research',{id:q1.id,reply:quick+'\nhttp://bad'})).isError)
@@ -311,6 +325,7 @@ const input={id:q1.id,inputs:[ans1.id,ans2.id]}
 const syn=await tool('research_prompt',input)
 assert.match(syn.prompt,/Synthesize/)
 for(const text of [syn.prompt,prompt]){
+ checkAccessRules(text)
  assert.ok(text.includes('Omit both [QUESTION] and [DEPTH] unless'))
  assert.ok(text.includes('\n[QUESTION]\n'))
 }
@@ -732,6 +747,7 @@ console.log('PASS | Account scope, bounded feed, tied cursors, graph equivalence
  const getBrief=async(id,inputs)=>tool('research_prompt',{id,inputs},owner)
  for(const id of [posted.id,opening.id]){
   const brief=await getBrief(id)
+  checkAccessRules(brief.prompt)
   assert.deepEqual(brief.requiredTools,requiredTools)
   assert.match(brief.prompt,/https:\/\/huggingface.co\/google\/cellgemma-e4b/)
   assert.match(brief.prompt,/Never simulate a run/)
