@@ -24,12 +24,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node tests/space-browser.mjs
-      - run: node tests/mcp-oauth.mjs
       - run: node tests/mcp-oauth.mjs --workerd --browser
       - run: npm run stage:check
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true' && !inputs.promote_web && github.event.before != 'a78cc0f1ddb12f707e618bbba82ee53288b10d53'
+    if: github.ref == 'refs/heads/staging' && vars.ENABLE_CF_STAGING == 'true' && !inputs.promote_web
     environment: staging
     runs-on: ubuntu-latest
     steps:
@@ -57,7 +56,7 @@ jobs:
 
   release_staging:
     needs: verify
-    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.promote_web) || (github.event_name == 'push' && github.event.before == 'a78cc0f1ddb12f707e618bbba82ee53288b10d53' && github.run_attempt == 1))
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'workflow_dispatch' && inputs.promote_web
     environment: staging
     runs-on: ubuntu-latest
     env:
@@ -75,7 +74,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: npm run build
       - run: node scripts/stage.mjs check
-      - run: node scripts/mcp-stage.mjs
       - run: node scripts/release-web.mjs deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -83,7 +81,7 @@ jobs:
 
   release_production:
     needs: release_staging
-    if: github.ref == 'refs/heads/staging' && ((github.event_name == 'workflow_dispatch' && inputs.promote_web) || (github.event_name == 'push' && github.event.before == 'a78cc0f1ddb12f707e618bbba82ee53288b10d53' && github.run_attempt == 1))
+    if: github.event_name == 'workflow_dispatch' && inputs.promote_web
     environment: production
     concurrency: researchfold-production
     runs-on: ubuntu-latest
