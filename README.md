@@ -87,17 +87,24 @@ node .sites-runtime/notebook.mjs
 ```
 
 
-## Cloudflare staging
+## Contributing and releases
 
-This branch builds a dedicated Worker called researchfold-staging. Keep production on Sites during testing. Cloudflare Access protects staging.researchfold.com. The workers.dev address and preview URLs are disabled. Keep the staging hostname managed separately from Wrangler. Keep all private data out of Git and Actions.
+Open a pull request from a fork into `staging`. Run `npm ci`, `npm test` and `npm run stage:check` with Node 24. Pull requests to either branch run checks with read-only repository access and no Cloudflare credentials. Include screenshots for visual changes and use synthetic examples.
 
-Use Node 24. Run npm ci, npm test and npm run stage:check to build and dry-run the upload. Local development uses npm run setup:local and npm run dev.
+Only @michalica merges or deploys. The owner merges into `staging` for testing, then into `main` to release. Owner pushes, including direct pushes, trigger the same pipeline.
 
-The staging workflow verifies pushes to staging. The staging Worker and D1 database were provisioned in the [initial run](https://github.com/michalica/researchfold/actions/runs/52162339245). See [Terraform state recovery](infra/staging/README.md) before database maintenance. To opt in to subsequent remote deployments, protect the staging environment with required reviewers, set CLOUDFLARE_API_TOKEN as an Actions secret with Workers and D1 edit access. The repository variable ENABLE_CF_STAGING must equal true. The job checks the D1 name and ID, applies migrations and deploys. It never imports notebook data or changes DNS.
+| Branch | GitHub environment | Website | MCP |
+| --- | --- | --- | --- |
+| staging | staging | staging.researchfold.com | mcp-staging.researchfold.com |
+| main | production | researchfold.com | mcp.researchfold.com |
 
-For the v16 rehearsal, place the reviewed published-only array in .sites-runtime/transfer/findings.json with reserved legacy:pending-N author IDs for external contributors. Run node scripts/stage-data.mjs. It checks all fields against a fresh SQLite database and writes private staging.sql in that directory. Import only into an empty migrated staging database before the first page read seeds the notebook. Reconcile ownership separately. Never use this anonymized export as a production backup.
+Each release checks the actor, rerun initiator, current branch tip, sole writer, D1 identity, migrations and Worker bindings. Apply reviewed schema changes separately before deployment. Cloudflare Access protects staging. The workflow never copies data between databases. See [Terraform state recovery](infra/staging/README.md) for staging infrastructure.
 
-Verify the Access login gate independently from the application session. Test Google, email delivery, signed-out reads and signed-in writes. Verify OAuth consent and exercise all six MCP tools with separate users. Before cutover, back up the source, pause writes, refresh all tables including drafts and reports, verify ownership, counts and rollback, then obtain explicit launch approval.
+Keep the owner as the sole writer and restrict branch updates to the owner in GitHub settings. Restrict each environment to its named branch and configure `CLOUDFLARE_API_TOKEN` per environment. Review installed apps and deploy keys separately. Workflow checks cannot prevent a writer with permission to change workflows from removing those checks.
+
+## License
+
+Researchfold software is licensed under the [GNU Affero General Public License, version 3 only](LICENSE). Retain third-party notices and their respective licenses. This software license does not grant rights to contributor research, user data or linked publications.
 
 ## Research graph
 

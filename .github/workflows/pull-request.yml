@@ -1,0 +1,24 @@
+name: Pull request checks
+on:
+  pull_request:
+    branches: [staging, main]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: bash tests/check-release.sh
+      - run: npm ci
+      - run: npm test
+      - run: node tests/space-browser.mjs
+      - run: node tests/mcp-oauth.mjs --workerd --browser
+      - run: node scripts/mcp-stage.mjs
+      - run: npm run stage:check

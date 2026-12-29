@@ -1,0 +1,90 @@
+name: Deploy Researchfold
+on:
+  push:
+    branches: [staging, main]
+permissions:
+  contents: read
+concurrency:
+  group: researchfold-${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'michalica/researchfold' && github.actor_id == '16046334' && github.actor == 'michalica' && github.triggering_actor == 'michalica'
+      && github.event_name == 'push' && !github.event.deleted
+      && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: bash scripts/check-release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm ci
+      - run: npm test
+      - run: node tests/space-browser.mjs
+      - run: node tests/mcp-oauth.mjs --workerd --browser
+      - run: node tests/promote.mjs
+      - if: github.ref == 'refs/heads/main'
+        run: node tests/mcp-oauth.mjs --workerd --production
+
+  deploy:
+    needs: verify
+    if: >-
+      github.repository == 'michalica/researchfold' && github.actor_id == '16046334' && github.actor == 'michalica' && github.triggering_actor == 'michalica'
+      && github.event_name == 'push' && !github.event.deleted
+      && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+    env:
+      RF_TARGET: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: bash scripts/check-release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm ci
+      - run: node scripts/release-web.mjs prepare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: npm run build
+      - if: github.ref == 'refs/heads/staging'
+        run: |
+          node scripts/stage.mjs check
+          node scripts/mcp-stage.mjs check
+      - if: github.ref == 'refs/heads/main'
+        run: node scripts/production.mjs
+      - if: github.ref == 'refs/heads/main'
+        run: node scripts/production-domains.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: bash scripts/check-release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/release-web.mjs deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - if: github.ref == 'refs/heads/staging'
+        run: node scripts/mcp-stage.mjs deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - if: github.ref == 'refs/heads/main'
+        run: |
+          node_modules/.bin/wrangler deploy --config .sites-runtime/mcp-production.json --message "Researchfold MCP $GITHUB_SHA"
+          node scripts/production-domains.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - if: github.ref == 'refs/heads/main'
+        run: node scripts/mcp-smoke.mjs

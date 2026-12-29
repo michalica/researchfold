@@ -1,17 +1,15 @@
 name: Researchfold web routing
 on:
-  push:
-    branches: [staging]
-    paths: [.github/workflows/www.yml, scripts/www.mjs, worker/www.mjs]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   routing:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/staging'
+    if: github.repository == 'michalica/researchfold' && github.actor_id == '16046334' && github.actor == 'michalica' && github.triggering_actor == 'michalica' && github.ref == 'refs/heads/main'
+    environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - run: node scripts/www.mjs

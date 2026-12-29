@@ -14,13 +14,13 @@ Run npm test for TypeScript, repository, MCP and scenario tests, then npm run bu
 - Quick and deep questions branch from any contribution. Allow multiple answers. A synthesis compares 2–12 contributions in the same chain. Preserve conflicting evidence and limitations. Distinguish shared papers from independent evidence. Task estimates are S/M/L/XL. AI model and effort are optional.
 - No per-article custom widgets. The six thumbnails are topic crops from public/topics.webp. Network and tree views use recorded parents for ancestry. Shared sources and synthesis inputs do not change origins.
 - Keep sign-in required for writes and all MCP tool calls. Do not restore the public alias field, mandatory review checkbox or report-a-concern button. Retain author withdrawal and moderator removal. Use only public sources. No patient information, personal medical advice or fabricated references.
-- The owner requires the hosted site to stay private until explicit launch approval. Do not deploy, change DNS, switch visibility or publish the data export as part of local development. No automatic deployment from GitHub is configured.
+- Contributors should open a PR against staging. Only michalica may merge or deploy. Owner pushes to staging deploy staging and owner pushes to main deploy production. Never push either branch without release authorization. Keep DNS, visibility and data changes separate.
 
 ## Code map and next work
 
 - app/relay.tsx orchestrates the site. app/editor.tsx, notebook.tsx, questions.tsx and spaces.tsx manage contributions. app/graph.tsx, branch-tree.tsx and lib/graph.ts render research relationships.
 - lib/research.ts handles prompts and parsing. lib/repository.ts controls persistence and permissions. lib/mcp.ts exposes six tools. lib/vault.ts creates Obsidian exports. app/scenarios contains interactive fixtures.
-- /legal is a private draft. Confirm operator identity, contact, retention and hosting safeguards. The CC BY 4.0 proposal is unapproved. No license grant is implied by this export.
+- /legal is a private draft. Confirm operator identity, contact, retention and hosting safeguards. The CC BY 4.0 proposal is unapproved. AGPL-3.0-only covers the software separately from contributed research.
 - Before launch verify sign-in with real accounts, anonymous read-only behavior, external MCP clients, backups and recovery, abuse controls and the accuracy of the starter notes. researchfold.com is the intended domain. Do not assume it is configured.
 - The original ChatGPT conversation is not part of this package. This handoff records the decisions that matter to maintainers.
 

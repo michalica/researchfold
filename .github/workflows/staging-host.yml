@@ -1,15 +1,13 @@
 name: Private staging hostname
 on:
-  push:
-    branches: [staging]
-    paths: [.github/workflows/staging-host.yml]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency: researchfold-host-check
 jobs:
   hostname:
-    if: github.ref == 'refs/heads/staging'
+    if: github.repository == 'michalica/researchfold' && github.actor_id == '16046334' && github.actor == 'michalica' && github.triggering_actor == 'michalica' && github.ref == 'refs/heads/staging'
+    environment: staging
     runs-on: ubuntu-latest
     steps:
       - name: Require Cloudflare Access and verify staging routing
