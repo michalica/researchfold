@@ -18,8 +18,8 @@ Open [localhost:5173](http://localhost:5173). Local setup uses an emulated D1 da
 
 ## Contribute
 
-Run `npm test` and `npm run stage:check`, then open a pull request from your fork into `staging`.
+[Open a pull request](CONTRIBUTING.md) against `staging` or [report a security issue privately](SECURITY.md).
 
 [Development guide](docs/development.md) · [Deployment and recovery](docs/operations.md)
 
-[AGPL-3.0-only](LICENSE) covers the software. Research contributions and third-party materials retain their own terms.
+[AGPL-3.0-only](LICENSE) covers the software. Research contributions and [third-party materials](THIRD_PARTY.md) retain their own terms.
